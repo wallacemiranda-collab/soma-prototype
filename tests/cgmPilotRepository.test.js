@@ -35,6 +35,42 @@ test('CGM repository refuses calls unless the pilot flag is explicitly enabled',
   assert.equal(client.calls.length, 0)
 })
 
+test('pilot access is checked against the authenticated account and role', async () => {
+  const client = mockClient({
+    rpc: (name) => ({
+      data: name === 'endo_cgm_pilot_access'
+        ? { patient: false, professional: true }
+        : null,
+      error: null,
+    }),
+  })
+  const repository = createCgmPilotRepository(client, { enabled: true })
+  assert.deepEqual(await repository.loadPilotAccess(), { patient: false, professional: true })
+  assert.deepEqual(client.calls, [{
+    name: 'endo_cgm_pilot_access',
+    args: { p_actor_id: '11111111-1111-4111-8111-111111111111' },
+  }])
+})
+
+test('an uninvited patient account returns no CGM rows and performs no table reads', async () => {
+  const client = mockClient({
+    rpc: () => ({ data: { patient: false, professional: false }, error: null }),
+  })
+  client.from = () => { throw new Error('CGM tables must not be queried without an invitation') }
+  const repository = createCgmPilotRepository(client, { enabled: true })
+  const data = await repository.loadPatient()
+  assert.deepEqual(data, {
+    pilotAccess: { patient: false, professional: false },
+    consent: null,
+    pdfConsent: null,
+    events: [],
+    imports: [],
+    readings: [],
+    pdfReports: [],
+  })
+  assert.deepEqual(client.calls.map((call) => call.name), ['endo_cgm_pilot_access'])
+})
+
 test('consent and imports send only normalized values with the authenticated actor', async () => {
   const client = mockClient()
   const repository = createCgmPilotRepository(client, { enabled: true })

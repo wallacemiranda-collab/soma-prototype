@@ -25,13 +25,14 @@ const actorScopedRpcs = new Set([
   'endo_authorize_cgm_pdf_file_access',
   'endo_stage_delete_cgm_pdf_reports',
   'endo_finalize_delete_cgm_pdf_reports',
+  'endo_cgm_pilot_access',
 ])
 
 test('CGM pilot consent, import, patient isolation, physician authorization, audit and deletion', { timeout: 90000 }, async (t) => {
   const db = new PGlite({ extensions: { pgcrypto } })
   try {
     await db.exec(`
-      create role anon; create role authenticated;
+      create role anon; create role authenticated; create role service_role;
       create schema auth; create schema extensions; create schema storage;
       create extension if not exists pgcrypto with schema extensions;
       create table auth.users (
@@ -67,6 +68,7 @@ test('CGM pilot consent, import, patient isolation, physician authorization, aud
       'phase11a-libre-pdf.sql',
       'phase11a-libre-pdf-acl.sql',
       'phase11a-libre-pdf-indexes.sql',
+      'phase11b-limited-cgm-pilot.sql',
     ]) {
       try {
         await db.exec(
@@ -113,6 +115,16 @@ test('CGM pilot consent, import, patient isolation, physician authorization, aud
           [id],
         )
       }
+      for (const [id, role] of [
+        [patient, 'patient'],
+        [doctor, 'professional'],
+        [secondDoctor, 'professional'],
+      ]) {
+        await db.query(
+          'insert into endo_private.cgm_pilot_participants (user_id, participant_role) values ($1, $2)',
+          [id, role],
+        )
+      }
       return { patient, stranger, doctor, secondDoctor }
     }
     async function activateDiabetes(patient, doctor) {
@@ -129,6 +141,67 @@ test('CGM pilot consent, import, patient isolation, physician authorization, aud
       { occurred_at: secondTimestamp, value_mg_dl: 125.5, kind: 'scanned' },
       { occurred_at: secondTimestamp, value_mg_dl: 125.5, kind: 'scanned' },
     ]
+
+    await t.test('CGM access is allowlisted per account and role, with expiry and revocation', async () => {
+      await db.exec('begin')
+      try {
+        const { patient, stranger, doctor } = await fixture()
+        assert.deepEqual(
+          await as(patient, () => rpc('endo_cgm_pilot_access')),
+          { patient: true, professional: false },
+        )
+        assert.deepEqual(
+          await as(doctor, () => rpc('endo_cgm_pilot_access')),
+          { patient: false, professional: true },
+        )
+        assert.deepEqual(
+          await as(stranger, () => rpc('endo_cgm_pilot_access')),
+          { patient: false, professional: false },
+        )
+        assert.equal(
+          (await as(stranger, () => sql('select * from public.patient_cgm_consents'))).length,
+          0,
+        )
+        await assert.rejects(
+          as(stranger, () => sql('select * from endo_private.cgm_pilot_participants')),
+          /permission denied|schema endo_private/,
+        )
+        await assert.rejects(
+          as(stranger, () => rpc('endo_grant_cgm_consent', [source, randomUUID(), consentVersion, true])),
+          /Active CGM pilot invitation required/,
+        )
+        await assert.rejects(
+          as(stranger, () => db.query(
+            "insert into storage.objects (bucket_id, name, owner_id) values ('endo-cgm-libre-pdf', $1, $2)",
+            [`${stranger}/${randomUUID()}.pdf`, stranger],
+          )),
+          /row-level security policy/,
+        )
+
+        await db.query(
+          "update endo_private.cgm_pilot_participants set granted_at = now() - interval '2 seconds', expires_at = now() - interval '1 second' where user_id = $1 and participant_role = 'patient'",
+          [patient],
+        )
+        assert.deepEqual(
+          await as(patient, () => rpc('endo_cgm_pilot_access')),
+          { patient: false, professional: false },
+        )
+        await db.query(
+          "update endo_private.cgm_pilot_participants set revoked_at = now() where user_id = $1 and participant_role = 'professional'",
+          [doctor],
+        )
+        assert.deepEqual(
+          await as(doctor, () => rpc('endo_cgm_pilot_access')),
+          { patient: false, professional: false },
+        )
+        assert.equal(
+          (await sql('select action from endo_private.cgm_pilot_access_events order by occurred_at')).length,
+          5,
+        )
+      } finally {
+        await db.exec('rollback')
+      }
+    })
 
     await t.test('consent is explicit, persisted, versioned and idempotent; imports are normalized and deduplicated', async () => {
       await db.exec('begin')

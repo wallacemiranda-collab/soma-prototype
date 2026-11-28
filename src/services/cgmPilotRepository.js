@@ -96,8 +96,23 @@ export function createCgmPilotRepository(client, { enabled = false } = {}) {
   }
 
   return {
+    async loadPilotAccess() {
+      const user = await currentUser()
+      const access = await rpc('endo_cgm_pilot_access', {})
+      await stillSameUser(user.id)
+      if (!access || typeof access.patient !== 'boolean' || typeof access.professional !== 'boolean') {
+        throw new Error('Não foi possível verificar o convite para esta prévia.')
+      }
+      return access
+    },
+
     async loadPatient() {
       const user = await currentUser()
+      const pilotAccess = await rpc('endo_cgm_pilot_access', {})
+      if (!pilotAccess?.patient) {
+        await stillSameUser(user.id)
+        return { pilotAccess, consent: null, pdfConsent: null, events: [], imports: [], readings: [], pdfReports: [] }
+      }
       const consentResponse = await client
         .from('patient_cgm_consents')
         .select('source_key, consent_version, granted_at, revoked_at, grant_request_id')
@@ -138,7 +153,7 @@ export function createCgmPilotRepository(client, { enabled = false } = {}) {
         'id, import_id, consent_request_id, occurred_at, time_zone, glucose_mg_dl, reading_type',
       )
       await stillSameUser(user.id)
-      return { consent, pdfConsent, events, imports, readings, pdfReports: (pdfReports ?? []).map(mapPdfReport) }
+      return { pilotAccess, consent, pdfConsent, events, imports, readings, pdfReports: (pdfReports ?? []).map(mapPdfReport) }
     },
 
     grantConsent(requestId = createAccessRequestId(), sourceKey = CGM_SOURCE) {

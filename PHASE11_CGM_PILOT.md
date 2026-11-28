@@ -8,6 +8,7 @@
 - O CSV continua opcional e avançado para leituras individuais. O arquivo original é lido no navegador e não é persistido; o banco recebe apenas leituras normalizadas, com horário, fuso, valor e tipo de leitura. Séries individuais, curvas e sobreposição com refeições ou GLP-1 não são produzidas pelo PDF.
 - A tela não oferece monitoramento em tempo real, alarmes, interpretação clínica ou recomendação de tratamento. Bombas e outros fabricantes não estão incluídos.
 - A consulta médica exige, ao mesmo tempo, compartilhamento vigente do paciente, autorização clínica vigente para aquele profissional e módulo Diabetes ativo. A leitura ocorre por RPC paginada e auditada; o médico não lê diretamente as tabelas.
+- Uma barreira adicional por convite individual (conta e papel, com prazo e revogação) foi aplicada somente à homologação pela migração `phase11b_limited_cgm_pilot`. A tela confere o convite antes de consultar dados e o banco também o exige para leituras, gravações e upload. A lista privada não guarda e-mails e tem trilha de concessão, renovação e revogação. As tabelas administrativas são default-deny para clientes; somente o papel de servidor privilegiado tem grants, nunca exposto no navegador.
 - O paciente pode revogar a autorização de origem e excluir as leituras. Revogar bloqueia novas importações e consultas profissionais, mas não apaga os dados do paciente.
 - O histórico total é limitado a 25.000 leituras por paciente para manter carregamento e exclusão previsíveis; novas importações acima do limite são recusadas sem salvar parcialmente o lote.
 
@@ -22,17 +23,18 @@
 
 - Testes automatizados do parser com PDFs sintéticos em português e inglês, layout não reconhecido, métricas incompletas e uso do sensor abaixo de 70%.
 - Testes automatizados de consentimento independente PDF/CSV, upload privado, campos permitidos, RLS, compartilhamento médico, auditoria de metadados/arquivo e exclusão.
+- Testes locais sintéticos da barreira de convite, papel, expiração, revogação e ausência de consultas de dados para uma conta sem convite.
 - Os testes de aplicação passaram localmente com dados sintéticos.
 - As cinco tabelas de CGM na homologação estão com RLS e políticas de acesso.
 - Os avisos de segurança da homologação não aumentaram com esta fase. Os avisos preexistentes de funções SECURITY DEFINER de lembretes, configuração de proteção contra senhas vazadas desativada e alguns índices de fases anteriores permanecem fora desta mudança.
 
 ## Antes de qualquer teste com pacientes
 
-1. Criar um fluxo de acesso restrito a participantes convidados. A homologação atual bloqueia contas reais; não contornar essa proteção. Definir se o piloto ocorrerá em ambiente isolado próprio ou em produção com controles de liberação individual.
+1. A homologação é marcada `synthetic_only` e não deve receber pacientes reais. Esta branch de prévia ainda precisa ser publicada e validada com contas fictícias antes de preparar a liberação de produção.
 2. Validar clinicamente as métricas extraídas com relatório sem identificação e conferir a experiência em cada versão/região do LibreView usada pelos participantes. A estrutura AGP do PDF anexado foi reconhecida localmente, mas não substitui a validação clínica dos valores.
 3. Aprovar texto de consentimento, aviso de privacidade, finalidade, prazo de retenção, canal de suporte e procedimento para incidentes/exclusão com o responsável clínico e a assessoria aplicável.
 4. Rever as funções públicas SECURITY DEFINER sinalizadas pelo Supabase e habilitar a proteção contra senhas vazadas no ambiente que aceitará participantes.
 5. Fazer conferência visual e funcional em iPhone/Safari e Android/Chrome, incluindo login convidado, consentimento, importação, autorização e revogação médica, troca de conta e exclusão.
-6. Só então habilitar um grupo pequeno, com acompanhamento humano e sem usar este recurso para decisões urgentes ou automáticas.
+6. Para testar com pacientes reais será necessária uma liberação separada para produção, após concluir as validações acima, revisar os avisos de segurança e definir individualmente as contas autorizadas e seu prazo. Não usar para decisões urgentes ou automáticas.
 
 Esta fase prepara e testa o fluxo técnico. Não constitui liberação para uso com pacientes reais nem para publicação no site oficial.

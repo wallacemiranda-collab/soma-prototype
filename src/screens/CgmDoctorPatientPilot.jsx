@@ -48,20 +48,31 @@ export default function CgmDoctorPatientPilot() {
       setError('Esta consulta está disponível somente para médicos com CRM.')
       return () => { active = false }
     }
-    Promise.allSettled([
-      cgmPilotRepository.loadDoctorPatient(patientId),
-      cgmPilotRepository.loadDoctorPdfReports(patientId),
-    ]).then(([csvResult, pdfResult]) => {
-      if (!active) return
-      const csvOk = csvResult.status === 'fulfilled'
-      const pdfOk = pdfResult.status === 'fulfilled'
-      setReadings(csvOk ? csvResult.value : [])
-      setPdfReports(pdfOk ? pdfResult.value : [])
-      if (!pdfOk) setPdfError('Relatórios PDF não estão disponíveis: confirme o compartilhamento, o módulo Diabetes e a autorização específica para PDF.')
-      if (!csvOk && !pdfOk) setError('Não foi possível confirmar o compartilhamento, as autorizações e o módulo Diabetes. O acesso pode ter sido revogado ou expirado.')
-      setLoadedPatientId(patientId)
-      setLoadedDoctorId(profile.user_id)
-    })
+    ;(async () => {
+      try {
+        const pilotAccess = await cgmPilotRepository.loadPilotAccess()
+        if (!active) return
+        if (!pilotAccess.professional) {
+          setError('Esta prévia está restrita a profissionais de saúde convidados. Nenhum dado do paciente foi carregado.')
+          return
+        }
+        const [csvResult, pdfResult] = await Promise.allSettled([
+          cgmPilotRepository.loadDoctorPatient(patientId),
+          cgmPilotRepository.loadDoctorPdfReports(patientId),
+        ])
+        if (!active) return
+        const csvOk = csvResult.status === 'fulfilled'
+        const pdfOk = pdfResult.status === 'fulfilled'
+        setReadings(csvOk ? csvResult.value : [])
+        setPdfReports(pdfOk ? pdfResult.value : [])
+        if (!pdfOk) setPdfError('Relatórios PDF não estão disponíveis: confirme o compartilhamento, o módulo Diabetes e a autorização específica para PDF.')
+        if (!csvOk && !pdfOk) setError('Não foi possível confirmar o compartilhamento, as autorizações e o módulo Diabetes. O acesso pode ter sido revogado ou expirado.')
+        setLoadedPatientId(patientId)
+        setLoadedDoctorId(profile.user_id)
+      } catch {
+        if (active) setError('Não foi possível verificar o convite de acesso profissional a esta prévia.')
+      }
+    })()
     return () => { active = false }
   }, [patientId, profile?.user_id, profile?.profession, profile?.council, reload])
 

@@ -176,6 +176,17 @@ export default function CgmPatientPilot() {
       </div>
       <Feedback error={error} message={notice} />
 
+      {!accountData ? (
+        <p role="status" className="mt-5 text-sm text-soma-700">Verificando sua autorização para esta prévia...</p>
+      ) : !accountData.pilotAccess?.patient ? (
+        <Card className="mt-4">
+          <h2 className="font-semibold text-soma-900">Acesso por convite</h2>
+          <p className="mt-2 text-sm leading-6 text-soma-700">
+            A importação de dados do LibreView está em uma prévia restrita e só fica disponível para pacientes convidados. Sua conta não tem acesso liberado; nenhum dado de glicose foi carregado.
+          </p>
+        </Card>
+      ) : (
+        <>
       <Card className="mt-4">
         <h2 className="flex items-center gap-2 font-semibold text-soma-900"><ShieldCheck size={19} /> Relatórios LibreView em PDF</h2>
         <p className="mt-3 text-sm leading-6 text-soma-700">
@@ -458,6 +469,8 @@ export default function CgmPatientPilot() {
       )}
 
       {latestImport && <p className="mt-4 pb-3 text-center text-xs text-soma-600">A última importação foi em {localDate(latestImport.imported_at)}.</p>}
+        </>
+      )}
     </>
   )
 }

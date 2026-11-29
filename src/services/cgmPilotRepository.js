@@ -21,7 +21,7 @@ function assertUuid(value) {
 
 function unwrap(response, message) {
   if (response.error?.code === '22023' && response.error?.message === 'CGM patient history limit exceeded') {
-    throw new Error('Esta prévia aceita até 25.000 leituras por paciente. Exclua leituras antigas antes de importar mais.')
+    throw new Error('Este piloto aceita até 25.000 leituras por paciente. Exclua leituras antigas antes de importar mais.')
   }
   if (response.error) throw new Error(message)
   return response.data
@@ -89,7 +89,7 @@ export function createCgmPilotRepository(client, { enabled = false } = {}) {
       )
       if (!Array.isArray(page)) throw new Error('Resposta inválida do histórico de glicose.')
       rows.push(...page)
-      if (rows.length > MAX_READINGS) throw new Error('O histórico excede o limite desta prévia de piloto.')
+      if (rows.length > MAX_READINGS) throw new Error('O histórico excede o limite deste piloto.')
       if (page.length < PAGE_SIZE) return rows
       await stillSameUser(userId)
     }
@@ -101,7 +101,7 @@ export function createCgmPilotRepository(client, { enabled = false } = {}) {
       const access = await rpc('endo_cgm_pilot_access', {})
       await stillSameUser(user.id)
       if (!access || typeof access.patient !== 'boolean' || typeof access.professional !== 'boolean') {
-        throw new Error('Não foi possível verificar o convite para esta prévia.')
+        throw new Error('Não foi possível verificar o convite para o piloto.')
       }
       return access
     },
@@ -183,7 +183,7 @@ export function createCgmPilotRepository(client, { enabled = false } = {}) {
 
     async importReadings({ format, timeZone, readings, requestId = createAccessRequestId() }) {
       if (format !== CGM_PARSER_VERSION) {
-        throw new Error('Este piloto aceita somente o formato LibreView suportado por esta prévia.')
+        throw new Error('Este piloto aceita somente o formato LibreView compatível.')
       }
       if (!Array.isArray(readings) || readings.length < 1 || readings.length > MAX_READINGS) {
         throw new Error('O CSV precisa conter de 1 a 25.000 leituras para este piloto.')
@@ -312,7 +312,7 @@ export function createCgmPilotRepository(client, { enabled = false } = {}) {
         if (!Array.isArray(page)) throw new Error('Resposta inválida do histórico de glicose.')
         rows.push(...page)
         await stillSameUser(doctor.id)
-        if (rows.length > MAX_READINGS) throw new Error('O histórico excede o limite desta prévia de piloto.')
+        if (rows.length > MAX_READINGS) throw new Error('O histórico excede o limite deste piloto.')
         if (page.length < pageLimit) return rows
         cursor = page.at(-1)
         pageLimit = Math.min(PAGE_SIZE, Math.max(1, MAX_READINGS - rows.length))

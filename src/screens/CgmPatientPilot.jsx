@@ -7,9 +7,11 @@ import { useAuth } from '../contexts/AuthContext'
 import { createAccessRequestId } from '../lib/accessRequestId.js'
 import { parseLibreViewCsv } from '../lib/cgmImport'
 import { LIBREVIEW_PDF_MAX_BYTES } from '../lib/libreviewAgpPdfCore.js'
+import { cgmPilotEnvironment } from '../config/cgmPilot.js'
 import { cgmPilotRepository } from '../services/cgmPilotService'
 
 const SOURCE_TITLE = 'LibreView (CSV)'
+const isProductionPilot = cgmPilotEnvironment === 'production'
 
 function localDate(value, timeZone) {
   try {
@@ -170,19 +172,24 @@ export default function CgmPatientPilot() {
 
   return (
     <>
-      <AppHeader title="Dados de glicose" subtitle="Prévia de piloto · homologação" simple />
+      <AppHeader
+        title="Dados de glicose"
+        subtitle={isProductionPilot ? 'Piloto restrito · acesso por convite' : 'Prévia de piloto · homologação'}
+        simple
+      />
       <div className="mb-5 rounded-2xl border border-soma-200 bg-soma-100 p-4 text-sm leading-6 text-soma-800">
-        <strong>Ambiente de teste.</strong> Esta versão não monitora glicose em tempo real, não emite alarmes e não recomenda condutas. Não a use para decisões de tratamento ou situações urgentes.
+        <strong>{isProductionPilot ? 'Piloto com acesso restrito.' : 'Ambiente de teste.'}</strong>{' '}
+        Esta versão não monitora glicose em tempo real, não emite alarmes e não recomenda condutas. Não a use para decisões de tratamento ou situações urgentes.
       </div>
       <Feedback error={error} message={notice} />
 
       {!accountData ? (
-        <p role="status" className="mt-5 text-sm text-soma-700">Verificando sua autorização para esta prévia...</p>
+        <p role="status" className="mt-5 text-sm text-soma-700">Verificando sua autorização para o piloto...</p>
       ) : !accountData.pilotAccess?.patient ? (
         <Card className="mt-4">
           <h2 className="font-semibold text-soma-900">Acesso por convite</h2>
           <p className="mt-2 text-sm leading-6 text-soma-700">
-            A importação de dados do LibreView está em uma prévia restrita e só fica disponível para pacientes convidados. Sua conta não tem acesso liberado; nenhum dado de glicose foi carregado.
+            A importação de dados do LibreView só fica disponível para pacientes convidados. Sua conta não tem acesso liberado; nenhum dado de glicose foi carregado.
           </p>
         </Card>
       ) : (

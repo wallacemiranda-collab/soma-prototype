@@ -53,7 +53,7 @@ export default function CgmDoctorPatientPilot() {
         const pilotAccess = await cgmPilotRepository.loadPilotAccess()
         if (!active) return
         if (!pilotAccess.professional) {
-          setError('Esta prévia está restrita a profissionais de saúde convidados. Nenhum dado do paciente foi carregado.')
+          setError('O piloto está restrito a profissionais de saúde convidados. Nenhum dado do paciente foi carregado.')
           return
         }
         const [csvResult, pdfResult] = await Promise.allSettled([
@@ -70,7 +70,7 @@ export default function CgmDoctorPatientPilot() {
         setLoadedPatientId(patientId)
         setLoadedDoctorId(profile.user_id)
       } catch {
-        if (active) setError('Não foi possível verificar o convite de acesso profissional a esta prévia.')
+        if (active) setError('Não foi possível verificar o convite de acesso profissional ao piloto.')
       }
     })()
     return () => { active = false }

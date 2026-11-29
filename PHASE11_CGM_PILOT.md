@@ -1,40 +1,55 @@
-# Fase 11 — piloto de glicose importada
+# Fase 11 — piloto limitado de glicose importada
 
-## Escopo desta prévia
+## Escopo
 
-- O fluxo padrão da Fase 11A é anexar o relatório PDF AGP do LibreView. O PDF.js lê somente texto da primeira página no navegador; não há OCR nem envio a serviço de IA. Os layouts reconhecidos em português e inglês salvam apenas período, tempo ativo, faixas, glicose média, GMI, CV e dispositivo.
-- O PDF original é guardado em bucket privado, sob consentimento próprio para PDF. Nome, data de nascimento, telefone e clínica não são copiados para as métricas nem para o caminho do arquivo. O paciente pode conferir o PDF ao lado dos valores extraídos, revogar o acesso profissional e excluir anexos e métricas.
-- Layouts não reconhecidos são guardados apenas como anexo, sem valores estimados. Uso do sensor abaixo de 70% mantém as métricas visíveis com aviso de cautela.
-- O CSV continua opcional e avançado para leituras individuais. O arquivo original é lido no navegador e não é persistido; o banco recebe apenas leituras normalizadas, com horário, fuso, valor e tipo de leitura. Séries individuais, curvas e sobreposição com refeições ou GLP-1 não são produzidas pelo PDF.
-- A tela não oferece monitoramento em tempo real, alarmes, interpretação clínica ou recomendação de tratamento. Bombas e outros fabricantes não estão incluídos.
-- A consulta médica exige, ao mesmo tempo, compartilhamento vigente do paciente, autorização clínica vigente para aquele profissional e módulo Diabetes ativo. A leitura ocorre por RPC paginada e auditada; o médico não lê diretamente as tabelas.
-- Uma barreira adicional por convite individual (conta e papel, com prazo e revogação) foi aplicada somente à homologação pela migração `phase11b_limited_cgm_pilot`. A tela confere o convite antes de consultar dados e o banco também o exige para leituras, gravações e upload. A lista privada não guarda e-mails e tem trilha de concessão, renovação e revogação. As tabelas administrativas são default-deny para clientes; somente o papel de servidor privilegiado tem grants, nunca exposto no navegador.
-- O paciente pode revogar a autorização de origem e excluir as leituras. Revogar bloqueia novas importações e consultas profissionais, mas não apaga os dados do paciente.
-- O histórico total é limitado a 25.000 leituras por paciente para manter carregamento e exclusão previsíveis; novas importações acima do limite são recusadas sem salvar parcialmente o lote.
+- O fluxo principal aceita o relatório PDF AGP do LibreView. O PDF.js lê texto da primeira página no navegador, sem OCR nem envio a serviço de IA. Layouts reconhecidos em português e inglês salvam período, tempo ativo, faixas, glicose média, GMI, CV e dispositivo.
+- O PDF original fica em bucket privado, sob autorização separada. Nome, nascimento, telefone e clínica não são copiados para as métricas nem para o caminho do arquivo. O paciente pode conferir o PDF, revogar o acesso profissional e excluir anexos e métricas.
+- Layouts não reconhecidos ficam apenas como anexo. Uso do sensor abaixo de 70% continua visível com aviso.
+- CSV é uma opção avançada: o arquivo original é lido no navegador e descartado; só leituras normalizadas são persistidas. Curvas individuais e sobreposição com refeições/GLP-1 não são produzidas pelo PDF.
+- A tela não faz monitoramento em tempo real, alarmes, interpretação clínica ou recomendações. Bombas e outros fabricantes não estão incluídos.
+- A consulta profissional exige convite ativo, compartilhamento vigente do paciente, autorização clínica do módulo Diabetes e autorização específica para PDF. Leituras são paginadas e auditadas; o profissional não consulta as tabelas diretamente.
+- Convites são por conta e papel, têm validade e podem ser revogados. A lista privada não guarda e-mails, não é legível por clientes e não possui políticas de acesso do navegador. O histórico registra concessões, renovações e revogações.
+- O histórico de CSV é limitado a 25.000 leituras por paciente. Importações maiores são rejeitadas sem gravação parcial.
 
-## Ambiente e proteção
+## Ambientes
 
-- A estrutura de CSV e PDF foi aplicada somente ao projeto Supabase `ctcsolobseerqnddahun` (Endo + Homologação). O bucket PDF é privado e não tem leitura direta pelo navegador; abertura de arquivo usa uma Edge Function autenticada, que registra cada acesso antes de ler com segredo do servidor. Nenhuma tabela ou configuração do projeto oficial foi alterada.
-- A homologação continua aceitando apenas contas sintéticas; não use credenciais reais nem convide pacientes para esta prévia.
-- A ativação de interface está limitada à branch `codex/cgm-patient-pilot`, com URL e chave pública da homologação. Produção, outros previews, lembretes, Google, GLP-1 e importação genérica de dispositivos permanecem desativados.
-- Não há relatórios PDF nem leituras CGM de pacientes no banco após a aplicação do esquema.
+- **Homologação:** projeto `ctcsolobseerqnddahun`, apenas contas sintéticas. Não usar credenciais nem relatórios de pacientes reais.
+- **Produção:** projeto oficial `trlwhngxqfgksiponpzk`. A aplicação só ativa o piloto quando o build Vercel é `production`, o Supabase URL é exatamente o projeto oficial e a variável `ENDO_CGM_PILOT_PRODUCTION_ENABLED` está ativa. Pré-visualizações e builds locais não herdam essa ativação.
+- Nunca promover a prévia de homologação para produção. A implantação oficial deve ser reconstruída na branch de produção com as variáveis próprias de produção.
+- PDFs são lidos por Edge Function autenticada. No projeto oficial, CORS permite apenas os domínios oficiais Endo+ ou uma origem adicional explicitamente configurada; domínios de prévia não são permitidos.
 
-## Verificações feitas
+## Convite manual no piloto inicial
 
-- Testes automatizados do parser com PDFs sintéticos em português e inglês, layout não reconhecido, métricas incompletas e uso do sensor abaixo de 70%.
-- Testes automatizados de consentimento independente PDF/CSV, upload privado, campos permitidos, RLS, compartilhamento médico, auditoria de metadados/arquivo e exclusão.
-- Testes locais sintéticos da barreira de convite, papel, expiração, revogação e ausência de consultas de dados para uma conta sem convite.
-- Os testes de aplicação passaram localmente com dados sintéticos.
-- As cinco tabelas de CGM na homologação estão com RLS e políticas de acesso.
-- Os avisos de segurança da homologação não aumentaram com esta fase. Os avisos preexistentes de funções SECURITY DEFINER de lembretes, configuração de proteção contra senhas vazadas desativada e alguns índices de fases anteriores permanecem fora desta mudança.
+1. A pessoa cria sua conta no endereço oficial e confirma que seu perfil está completo.
+2. O responsável clínico escolhe a conta em Supabase > Authentication > Users e copia o UUID. Não copie e-mails nem dados clínicos para arquivos ou conversas.
+3. No SQL Editor do projeto oficial, conceda acesso com expiração. Repita uma vez para o paciente e, separadamente, para cada profissional autorizado:
 
-## Antes de qualquer teste com pacientes
+```sql
+insert into endo_private.cgm_pilot_participants
+  (user_id, participant_role, expires_at)
+values
+  ('SUBSTITUA-PELO-UUID-DA-CONTA'::uuid, 'patient', now() + interval '30 days')
+on conflict (user_id, participant_role) do update
+set granted_at = now(), expires_at = excluded.expires_at, revoked_at = null;
+```
 
-1. A homologação é marcada `synthetic_only` e não deve receber pacientes reais. Esta branch de prévia ainda precisa ser publicada e validada com contas fictícias antes de preparar a liberação de produção.
-2. Validar clinicamente as métricas extraídas com relatório sem identificação e conferir a experiência em cada versão/região do LibreView usada pelos participantes. A estrutura AGP do PDF anexado foi reconhecida localmente, mas não substitui a validação clínica dos valores.
-3. Aprovar texto de consentimento, aviso de privacidade, finalidade, prazo de retenção, canal de suporte e procedimento para incidentes/exclusão com o responsável clínico e a assessoria aplicável.
-4. Rever as funções públicas SECURITY DEFINER sinalizadas pelo Supabase e habilitar a proteção contra senhas vazadas no ambiente que aceitará participantes.
-5. Fazer conferência visual e funcional em iPhone/Safari e Android/Chrome, incluindo login convidado, consentimento, importação, autorização e revogação médica, troca de conta e exclusão.
-6. Para testar com pacientes reais será necessária uma liberação separada para produção, após concluir as validações acima, revisar os avisos de segurança e definir individualmente as contas autorizadas e seu prazo. Não usar para decisões urgentes ou automáticas.
+O convite só habilita a área do piloto. Não substitui a autorização explícita do paciente no app, o compartilhamento com o médico, a autorização do módulo Diabetes ou a autorização específica para armazenar PDF. Para revogar um convite:
 
-Esta fase prepara e testa o fluxo técnico. Não constitui liberação para uso com pacientes reais nem para publicação no site oficial.
+```sql
+update endo_private.cgm_pilot_participants
+set revoked_at = now()
+where user_id = 'SUBSTITUA-PELO-UUID-DA-CONTA'::uuid
+  and participant_role = 'patient'
+  and revoked_at is null;
+```
+
+Não grave UUIDs de participantes reais no repositório. Conceda papel `professional` somente a profissionais convidados; o código continua exigindo CRM e as permissões do paciente.
+
+## Verificações
+
+- Testes automatizados cobrem parser PDF sintético em português/inglês, formato não reconhecido, dados incompletos, pouco uso do sensor, consentimentos independentes, acesso médico, exclusão, auditoria, limite de histórico e convite com papel, expiração e revogação.
+- O build da homologação exige a URL e chave pública do projeto de teste. O build de produção exige a URL oficial e uma chave pública; nenhum segredo pode usar prefixo `VITE_`.
+- A organização Supabase está no plano gratuito e o Auth ainda sinaliza a proteção contra senhas vazadas desativada. A documentação do Supabase informa que essa proteção requer o plano Pro ou superior. Não adicione participantes reais até a proteção ser habilitada após a decisão do responsável sobre o plano. A verificação de segurança também mostra tabelas privadas sem políticas de cliente (bloqueio intencional/default-deny).
+- O responsável clínico confirmou em 29/11/2026 a revisão clínica das métricas, o texto de consentimento e privacidade/retenção e os testes em iPhone/Safari e Android/Chrome.
+
+Esta configuração é um piloto limitado, com importação não contínua. Não usar para urgências, alertas ou decisões terapêuticas automáticas.

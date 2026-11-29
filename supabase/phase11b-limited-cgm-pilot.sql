@@ -1,6 +1,5 @@
--- Defense-in-depth participant gate for a future real-patient CGM pilot.
--- Apply only to isolated homologation until clinical, privacy, security, and
--- cohort approvals explicitly authorize a production rollout.
+-- Defense-in-depth participant gate for the restricted CGM pilot.
+-- Apply in each environment only after local tests and environment review.
 
 create table endo_private.cgm_pilot_participants (
   user_id uuid not null references auth.users(id) on delete cascade,

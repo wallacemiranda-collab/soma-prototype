@@ -1,4 +1,4 @@
--- CGM pilot backend. Apply only to an isolated homologation project after local tests.
+-- CGM pilot backend. Apply only after local tests and environment-specific review.
 -- Raw CSV files are not stored; only validated, normalized readings are persisted.
 
 create schema if not exists endo_private;

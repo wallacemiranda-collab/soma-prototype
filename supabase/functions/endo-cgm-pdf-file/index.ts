@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.116.0'
+import { isAllowedCgmPdfOrigin } from '../_shared/cgmPdfOrigin.js'
 
 const bucket = 'endo-cgm-libre-pdf'
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -6,22 +7,10 @@ const uuidText = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const storedPathPattern = new RegExp(`^${uuidText}/${uuidText}\\.pdf$`, 'i')
 
 function allowedOrigin(origin: string) {
-  const configured = (Deno.env.get('CGM_PDF_ALLOWED_ORIGINS') ?? '')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean)
-  if (configured.includes(origin)) return true
-  try {
-    const url = new URL(origin)
-    if (url.protocol === 'http:' && ['localhost:5173', '127.0.0.1:5173'].includes(url.host)) return true
-    return url.protocol === 'https:' && (
-      url.hostname === 'endoplus.vercel.app'
-      || /^soma-prototype-[a-z0-9-]+-wallace-miranda-s-projects\.vercel\.app$/i.test(url.hostname)
-      || /^endoplus-[a-z0-9-]+-wallace-miranda-s-projects\.vercel\.app$/i.test(url.hostname)
-    )
-  } catch {
-    return false
-  }
+  return isAllowedCgmPdfOrigin(origin, {
+    configuredOrigins: Deno.env.get('CGM_PDF_ALLOWED_ORIGINS') ?? '',
+    supabaseUrl: Deno.env.get('SUPABASE_URL') ?? '',
+  })
 }
 
 function responseHeaders(origin: string | null) {

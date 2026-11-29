@@ -11,13 +11,18 @@ const calculatorPreviewBranches = new Set([
 ])
 const calculatorPreviewProject = 'ctcsolobseerqnddahun'
 const calculatorProductionProject = 'trlwhngxqfgksiponpzk'
-const cgmPilotBranch = 'codex/cgm-patient-pilot'
+const cgmPilotBranches = new Set([
+  'codex/cgm-patient-pilot',
+  'codex/cgm-production-pilot',
+])
 const cgmPilotEnvironment = {
   VITE_CALCULATORS_ENABLED: 'false',
   VITE_PATIENT_CALCULATORS_ENABLED: 'true',
   VITE_GLP1_TREATMENT_ENABLED: 'false',
   VITE_DEVICE_IMPORT_ENABLED: 'false',
   VITE_CGM_PILOT_ENABLED: 'true',
+  VITE_CGM_PILOT_ENV: 'homologation',
+  VITE_DEPLOYMENT_TARGET: 'preview',
   VITE_HOMOLOGATION_ENABLED: 'true',
   VITE_CLINICAL_INTEGRATION_ENABLED: 'true',
   VITE_CLINICAL_PREVIEW_ENABLED: 'false',
@@ -31,6 +36,8 @@ const phase3Environment = {
   VITE_GLP1_TREATMENT_ENABLED: 'false',
   VITE_DEVICE_IMPORT_ENABLED: 'false',
   VITE_CGM_PILOT_ENABLED: 'false',
+  VITE_CGM_PILOT_ENV: 'disabled',
+  VITE_DEPLOYMENT_TARGET: 'preview',
   VITE_SUPABASE_URL: '',
   VITE_SUPABASE_ANON_KEY: '',
   VITE_HOMOLOGATION_ENABLED: 'false',
@@ -43,6 +50,8 @@ const calculatorPreviewEnvironment = {
   VITE_GLP1_TREATMENT_ENABLED: 'false',
   VITE_DEVICE_IMPORT_ENABLED: 'false',
   VITE_CGM_PILOT_ENABLED: 'false',
+  VITE_CGM_PILOT_ENV: 'disabled',
+  VITE_DEPLOYMENT_TARGET: 'preview',
   VITE_HOMOLOGATION_ENABLED: 'true',
   VITE_CLINICAL_INTEGRATION_ENABLED: 'true',
   VITE_CLINICAL_PREVIEW_ENABLED: 'false',
@@ -84,10 +93,12 @@ export function getBuildEnvironment(environment = process.env) {
   const isPhase3Preview =
     isVercelPreview && env.VERCEL_GIT_COMMIT_REF === phase3Branch
   const isCgmPilotPreview =
-    isVercelPreview && env.VERCEL_GIT_COMMIT_REF === cgmPilotBranch
+    isVercelPreview && cgmPilotBranches.has(env.VERCEL_GIT_COMMIT_REF)
   const isCalculatorPreview =
     isVercelPreview && calculatorPreviewBranches.has(env.VERCEL_GIT_COMMIT_REF)
   const isCalculatorProduction = isVercelProduction
+  const isCgmPilotProduction =
+    isVercelProduction && env.ENDO_CGM_PILOT_PRODUCTION_ENABLED === 'true'
 
   if (isPhase3Preview) Object.assign(env, phase3Environment)
   else if (isCgmPilotPreview) {
@@ -120,6 +131,7 @@ export function getBuildEnvironment(environment = process.env) {
         'Production calculator builds require the production URL and only a public Supabase key.',
       )
     Object.assign(env, {
+      VITE_DEPLOYMENT_TARGET: 'production',
       VITE_CALCULATORS_ENABLED: 'true',
       VITE_PATIENT_CALCULATORS_ENABLED: 'false',
       VITE_HOMOLOGATION_ENABLED: 'false',
@@ -129,9 +141,11 @@ export function getBuildEnvironment(environment = process.env) {
       VITE_REMINDERS_HOMOLOGATION_ENABLED: 'false',
       VITE_GLP1_TREATMENT_ENABLED: 'false',
       VITE_DEVICE_IMPORT_ENABLED: 'false',
-      VITE_CGM_PILOT_ENABLED: 'false',
+      VITE_CGM_PILOT_ENABLED: isCgmPilotProduction ? 'true' : 'false',
+      VITE_CGM_PILOT_ENV: isCgmPilotProduction ? 'production' : 'disabled',
     })
   } else if (isVercelPreview) {
+    env.VITE_DEPLOYMENT_TARGET = 'preview'
     env.VITE_PHASE3_PREVIEW_ENABLED = 'false'
     env.VITE_REMINDERS_HOMOLOGATION_ENABLED = 'false'
     env.VITE_CALCULATORS_ENABLED = 'false'
@@ -139,6 +153,7 @@ export function getBuildEnvironment(environment = process.env) {
     env.VITE_GLP1_TREATMENT_ENABLED = 'false'
     env.VITE_DEVICE_IMPORT_ENABLED = 'false'
     env.VITE_CGM_PILOT_ENABLED = 'false'
+    env.VITE_CGM_PILOT_ENV = 'disabled'
   }
 
   return {
@@ -147,6 +162,7 @@ export function getBuildEnvironment(environment = process.env) {
     isCgmPilotPreview,
     isCalculatorPreview,
     isCalculatorProduction,
+    isCgmPilotProduction,
   }
 }
 

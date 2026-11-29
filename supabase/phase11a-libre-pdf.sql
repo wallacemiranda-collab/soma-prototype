@@ -1,4 +1,4 @@
--- LibreView PDF reports for isolated homologation only.
+-- LibreView PDF reports for the restricted pilot.
 -- Raw PDFs stay in a private Storage bucket. Only approved AGP summary fields
 -- are copied to the report row; name, birth date, clinic and phone are omitted.
 

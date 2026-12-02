@@ -92,6 +92,9 @@ test('only three fictional patients are readable and all demo writes reject', as
   assert.deepEqual(getDoctorDemoPatients().map((patient) => patient.patient_id), patients.map((patient) => patient.patient_id))
   assert.equal(await doctorDemoRepository.canRead(patients[0].patient_id), true)
   assert.equal(await doctorDemoRepository.canRead('00000000-0000-4000-8000-000000000000'), false)
+  const { listForDoctor } = doctorDemoRepository
+  assert.deepEqual(await listForDoctor(patients[0].patient_id), [])
+  await assert.rejects(listForDoctor('00000000-0000-4000-8000-000000000000'), /não encontrado/)
   await assert.rejects(
     doctorDemoRepository.loadPatient('00000000-0000-4000-8000-000000000000'),
     /não encontrado/,

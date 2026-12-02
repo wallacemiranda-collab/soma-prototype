@@ -29,7 +29,7 @@ export const doctorDemoRepository = {
     return data.profile
   },
   async listForDoctor(patientId) {
-    if (!(await this.canRead(patientId)))
+    if (!getDoctorDemoPatient(patientId))
       throw new Error('Paciente fictício não encontrado.')
     return []
   },

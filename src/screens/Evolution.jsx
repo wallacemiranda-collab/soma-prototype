@@ -14,6 +14,7 @@ import {
   dateBefore,
   formatDate,
   formatNumber,
+  formatSleepDuration,
   weeklyHabitProgress,
 } from '../lib/patientData'
 
@@ -46,7 +47,7 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
     .slice()
     .reverse()
   const sleep = visible
-    .filter((entry) => entry.sleep_minutes != null)
+    .filter((entry) => Number(entry.sleep_minutes) > 0)
     .slice()
     .reverse()
   const movement = visible
@@ -247,13 +248,17 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
                 ['Peso', entry.weight_kg, ' kg'],
                 ['Cintura', entry.waist_cm, ' cm'],
                 ['Altura de referência', entry.height_cm, ' cm'],
-                ['Sono', entry.sleep_minutes, ' sleep'],
+                ['Sono', entry.sleep_minutes, 'sleep'],
                 ['Movimento', entry.activity_minutes, ' min'],
                 ['Água', entry.water_liters, ' L'],
                 ['Bem-estar', entry.mood_score, '/10'],
               ]
               const availableFields = readOnly
-                ? fields.filter(([, value]) => value != null)
+                ? fields.filter(
+                    ([, value, unit]) =>
+                      value != null &&
+                      (unit !== 'sleep' || Number(value) > 0),
+                  )
                 : fields
 
               return (
@@ -270,7 +275,7 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
                           <dt className="text-xs text-soma-600">{label}</dt>
                           <dd className="mt-1">
                             {unit === 'sleep'
-                              ? `${Math.floor(value / 60)} h ${value % 60} min`
+                              ? formatSleepDuration(value)
                               : formatNumber(value, unit)}
                           </dd>
                         </div>
@@ -326,7 +331,7 @@ function MetricEvolutionCard({
   const latestValue = points.at(-1)?.value
   const latestLabel =
     unit === 'sleep'
-      ? `${Math.floor(latestValue / 60)} h ${latestValue % 60} min`
+      ? formatSleepDuration(latestValue)
       : formatNumber(latestValue, unit === 'kg' ? ' kg' : ` ${unit}`)
 
   return (

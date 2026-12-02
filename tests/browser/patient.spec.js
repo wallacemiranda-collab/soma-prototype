@@ -159,6 +159,31 @@ test('daily measures save, survive reload and update the same row', async ({
   await expect(page.getByLabel('Peso (kg)', { exact: true })).toHaveValue('83')
 })
 
+test('evolution formats sleep minutes and does not turn missing sleep into zero hours', async ({
+  page,
+  ui,
+}) => {
+  await ui.login()
+  await ui.record()
+  await page.getByLabel('Peso (kg)', { exact: true }).fill('82.4')
+  await page.getByLabel('Sono (horas)', { exact: true }).fill('7')
+  await page.getByRole('button', { name: 'Salvar registro', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Registro salvo')
+
+  await page.getByRole('link', { name: 'Evolução', exact: true }).click()
+  await expect(page.getByText('7 h', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('420 sleep', { exact: true })).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Editar registro' }).click()
+  await page.getByLabel('Sono (horas)', { exact: true }).fill('')
+  await page.getByRole('button', { name: 'Atualizar registro', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Registro salvo')
+
+  await page.getByRole('link', { name: 'Evolução', exact: true }).click()
+  await expect(page.getByText('Sem registro', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('0 h 0 min', { exact: true })).toHaveCount(0)
+})
+
 test('blank, negative and future measurements are not submitted', async ({
   page,
   ui,

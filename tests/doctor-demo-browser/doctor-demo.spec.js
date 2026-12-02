@@ -29,6 +29,8 @@ test('professional demo shows synthetic patients and keeps every request local',
   await expect(page.getByText('Não definida', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Sono registrado' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Movimento registrado' })).toBeVisible()
+  await expect(page.getByText('420 sleep', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('7 h', { exact: true })).toBeVisible()
   await expect(page.getByText('Sem registro', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Peso registrado' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Voltar aos meus pacientes' }).click()

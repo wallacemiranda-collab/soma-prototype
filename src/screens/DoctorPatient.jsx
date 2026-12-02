@@ -130,7 +130,11 @@ export default function DoctorPatient() {
               </div>
               <div>
                 <dt className="text-soma-600">Meta pessoal de peso</dt>
-                <dd>{formatNumber(data.profile.goal_weight, ' kg')}</dd>
+                <dd>
+                  {data.profile.goal_weight == null
+                    ? 'Não definida'
+                    : formatNumber(data.profile.goal_weight, ' kg')}
+                </dd>
               </div>
               <div>
                 <dt className="text-soma-600">Objetivo de movimento</dt>

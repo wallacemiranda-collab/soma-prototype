@@ -121,6 +121,7 @@ test('fictional patients have distinct, realistic-looking activity histories', a
   assert.ok(dates.slice(1).some((date, index) => (dates[index] - date) / 86_400_000 > 20))
 
   assert.ok(carla.entries.length >= 6)
+  assert.equal(carla.profile.goal_weight, null)
   assert.ok(carla.entries.every((entry) => entry.weight_kg === null && entry.waist_cm === null))
   assert.ok(carla.entries.every((entry) => entry.sleep_minutes > 0 && entry.activity_minutes > 0))
   assert.ok(carla.habitLogs.length > 0)

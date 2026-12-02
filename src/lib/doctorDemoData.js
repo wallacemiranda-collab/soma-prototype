@@ -75,7 +75,7 @@ const patients = [
       full_name: 'Carla Exemplo',
       birth_date: '1990-02-03',
       sex: 'female',
-      goal_weight: 68,
+      goal_weight: null,
       weekly_exercise_goal: 150,
       sleep_goal_hours: 8,
       height_cm: 162,

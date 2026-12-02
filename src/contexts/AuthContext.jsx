@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { demoSession, demoStore } from '../lib/demoStore'
 import { clinicalPreviewStore } from '../lib/clinicalPreviewStore'
 import { reminderPreviewStore } from '../lib/reminderPreview'
+import { doctorDemoEnabled } from '../config/doctorDemo.js'
+import { doctorDemoSession, doctorDemoStore } from '../lib/doctorDemoStore.js'
 import {
   getCurrentSession,
   onAuthStateChange,
@@ -15,17 +17,26 @@ const AuthContext = createContext(null)
 
 function clearDemonstration() {
   demoStore.clear()
+  doctorDemoStore.clear()
   clinicalPreviewStore.clear()
   reminderPreviewStore.clear()
 }
 
 export function AuthProvider({ children }) {
-  const [restoredDemo] = useState(() => Boolean(demoStore.read()))
+  const [restoredDoctorDemo] = useState(() => doctorDemoStore.read())
+  const [restoredDemo] = useState(
+    () => !restoredDoctorDemo && Boolean(demoStore.read()),
+  )
   const [session, setSession] = useState(() =>
-    restoredDemo ? demoSession() : null,
+    restoredDoctorDemo
+      ? doctorDemoSession()
+      : restoredDemo
+        ? demoSession()
+        : null,
   )
   const [isLoading, setIsLoading] = useState(true)
-  const [isDemo, setIsDemo] = useState(restoredDemo)
+  const [isDemo, setIsDemo] = useState(restoredDemo || restoredDoctorDemo)
+  const [isDoctorDemo, setIsDoctorDemo] = useState(restoredDoctorDemo)
   const [accessMode, setMode] = useState(() => {
     try {
       return sessionStorage.getItem('endo-access-mode') === 'doctor'
@@ -55,10 +66,19 @@ export function AuthProvider({ children }) {
         clearDemonstration()
         setSession(nextSession)
         setIsDemo(false)
+        setIsDoctorDemo(false)
       } else {
-        const demo = Boolean(demoStore.read())
-        setSession(demo ? demoSession() : null)
-        setIsDemo(demo)
+        const doctorDemo = doctorDemoStore.read()
+        const demo = !doctorDemo && Boolean(demoStore.read())
+        setSession(
+          doctorDemo
+            ? doctorDemoSession()
+            : demo
+              ? demoSession()
+              : null,
+        )
+        setIsDemo(demo || doctorDemo)
+        setIsDoctorDemo(doctorDemo)
       }
       setIsLoading(false)
     }
@@ -87,6 +107,7 @@ export function AuthProvider({ children }) {
     if (!result.error && result.data?.session) {
       clearDemonstration()
       setIsDemo(false)
+      setIsDoctorDemo(false)
       setSession(result.data.session)
     }
     return result
@@ -98,6 +119,7 @@ export function AuthProvider({ children }) {
     if (result.data?.session) {
       clearDemonstration()
       setIsDemo(false)
+      setIsDoctorDemo(false)
       setSession(result.data.session)
     }
     return { ...result, needsEmailConfirmation: !result.data?.session }
@@ -109,16 +131,31 @@ export function AuthProvider({ children }) {
       clearDemonstration()
       setSession(null)
       setIsDemo(false)
+      setIsDoctorDemo(false)
     }
     return result
   }
 
   function startDemo() {
+    doctorDemoStore.clear()
     clinicalPreviewStore.clear()
     reminderPreviewStore.clear()
     demoStore.start()
     setIsDemo(true)
+    setIsDoctorDemo(false)
     setSession(demoSession())
+  }
+
+  function startDoctorDemo() {
+    if (!doctorDemoEnabled) return false
+    demoStore.clear()
+    clinicalPreviewStore.clear()
+    reminderPreviewStore.clear()
+    doctorDemoStore.start()
+    setIsDemo(true)
+    setIsDoctorDemo(true)
+    setSession(doctorDemoSession())
+    return true
   }
 
   return (
@@ -129,12 +166,14 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(session?.user),
         isLoading,
         isDemo,
+        isDoctorDemo,
         accessMode,
         setAccessMode,
         signIn,
         signUp,
         signOut,
         startDemo,
+        startDoctorDemo,
         signInGoogle: signInWithGoogle,
       }}
     >

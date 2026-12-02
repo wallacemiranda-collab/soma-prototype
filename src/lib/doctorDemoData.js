@@ -14,10 +14,32 @@ const patients = [
       height_cm: 165,
     },
     entries: [
-      [30, 78.4, 91, 390, 15],
-      [20, 78.1, 90.5, 410, 20],
-      [10, 77.8, 90, 420, 25],
-      [0, 77.6, 89.5, 430, 30],
+      [84, 84.6, 98, 360, 15],
+      [77, 84.2, 97.4, 365, 20],
+      [70, 83.9, 96.9, 375, 20],
+      [63, 83.5, 96.1, 380, 25],
+      [56, 83.1, 95.6, 390, 25],
+      [49, 82.8, 95, 395, 30],
+      [42, 82.4, 94.7, 400, 30],
+      [35, 82.1, 94.2, 405, 30],
+      [28, 81.8, 93.8, 410, 35],
+      [21, 81.5, 93.5, 415, 35],
+      [14, 81.3, 93, 420, 35],
+      [7, 81, 92.6, 430, 40],
+      [0, 80.8, 92.2, 435, 40],
+    ],
+    habitLogs: [
+      [0, 'nutrition'],
+      [0, 'wellbeing'],
+      [1, 'sleep'],
+      [1, 'movement'],
+      [2, 'nutrition'],
+      [2, 'wellbeing'],
+      [3, 'sleep'],
+      [3, 'movement'],
+      [4, 'nutrition'],
+      [5, 'wellbeing'],
+      [6, 'sleep'],
     ],
   },
   {
@@ -33,10 +55,17 @@ const patients = [
       height_cm: 178,
     },
     entries: [
-      [30, 94.2, 104, 365, 20],
-      [20, 93.8, 103.5, 380, 25],
-      [10, 93.5, 103, 400, 30],
-      [0, 93.1, 102.5, 405, 35],
+      [84, 94.2, 104, 350, 10],
+      [63, 94.1, 104, 360, 15],
+      [42, 94.2, 103.8, 380, 20],
+      [14, 94.3, 103.8, 405, 25],
+      [0, 94.2, 103.5, 420, 30],
+    ],
+    habitLogs: [
+      [0, 'sleep'],
+      [0, 'movement'],
+      [15, 'nutrition'],
+      [42, 'wellbeing'],
     ],
   },
   {
@@ -52,10 +81,22 @@ const patients = [
       height_cm: 162,
     },
     entries: [
-      [30, 74.6, 88, 405, 10],
-      [20, 74.3, 87.5, 415, 15],
-      [10, 73.9, 87, 425, 20],
-      [0, 73.7, 86.5, 435, 25],
+      [56, null, null, 365, 15],
+      [42, null, null, 380, 20],
+      [28, null, null, 395, 25],
+      [21, null, null, 405, 25],
+      [14, null, null, 420, 30],
+      [7, null, null, 430, 35],
+      [0, null, null, 440, 40],
+    ],
+    habitLogs: [
+      [0, 'sleep'],
+      [0, 'movement'],
+      [1, 'sleep'],
+      [2, 'movement'],
+      [3, 'sleep'],
+      [4, 'movement'],
+      [5, 'sleep'],
     ],
   },
 ]
@@ -70,10 +111,22 @@ function createEntries(patient) {
       height_cm: patient.profile.height_cm,
       sleep_minutes: sleep,
       activity_minutes: activity,
-      water_liters: 1.8,
-      mood_score: 7,
+      water_liters: weight === null ? null : 1.8,
+      mood_score: weight === null ? null : 7,
     }))
     .sort((a, b) => b.entry_date.localeCompare(a.entry_date))
+}
+
+function createHabitLogs(patient) {
+  return patient.habitLogs.map(([days, habit_key]) => {
+    const logged_at = dateBefore(days)
+    return {
+      id: `${patient.patient_id}-${logged_at}-${habit_key}`,
+      logged_at,
+      habit_key,
+      value: 1,
+    }
+  })
 }
 
 export function getDoctorDemoPatients() {
@@ -91,7 +144,7 @@ export function getDoctorDemoPatient(patientId) {
   return {
     profile: { ...patient.profile },
     entries: createEntries(patient),
-    habitLogs: [],
+    habitLogs: createHabitLogs(patient),
   }
 }
 

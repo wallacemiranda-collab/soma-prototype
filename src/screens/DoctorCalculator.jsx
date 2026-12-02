@@ -101,7 +101,7 @@ export default function DoctorCalculator() {
             alt_u_l: '',
             platelets_10e9_l: '',
           }))
-          setError('A autorização para este prontuário foi encerrada ou revogada.')
+          setError('A autorização para visualizar este paciente foi encerrada ou revogada.')
         }
       } catch {
         if (active) {
@@ -225,7 +225,7 @@ export default function DoctorCalculator() {
           }
         />
         <Link to={`/profissional/pacientes/${patientId}`} className="mt-4 inline-block font-semibold text-soma-700">
-          Voltar ao prontuário
+          Voltar ao paciente
         </Link>
       </>
     )
@@ -238,7 +238,7 @@ export default function DoctorCalculator() {
         to={`/profissional/pacientes/${patientId}`}
         className="inline-block py-2 text-sm font-semibold text-soma-700"
       >
-        Voltar ao prontuário
+        Voltar ao paciente
       </Link>
       <header>
         <p className="text-sm text-soma-600">Calculadora profissional</p>
@@ -396,7 +396,7 @@ export default function DoctorCalculator() {
             </button>}
           </Card>
         )) : (
-          <Card><p className="text-sm text-soma-700">Nenhum cálculo profissional foi salvo neste prontuário.</p></Card>
+          <Card><p className="text-sm text-soma-700">Nenhum cálculo profissional foi registrado para este paciente.</p></Card>
         )}
       </section>
 

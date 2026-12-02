@@ -99,7 +99,7 @@ export default function DoctorCalculatorTools({ patient }) {
             Outras fórmulas e questionários
           </h2>
           <p className="mt-1 text-sm leading-6 text-soma-700">
-            Uso profissional. Exceto o FIB-4, os cálculos abaixo são temporários: não são gravados no prontuário nem compartilhados com o paciente.
+            Uso profissional. Exceto o FIB-4, os cálculos abaixo são temporários: não são salvos no app nem compartilhados com o paciente.
           </p>
         </div>
         <AnthropometryTool />

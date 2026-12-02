@@ -100,3 +100,25 @@ test('only three fictional patients are readable and all demo writes reject', as
   await assert.rejects(doctorDemoRepository.setPatientVisibility('demo-result', true), /Indisponível/)
   await assert.rejects(doctorDemoRepository.updateDoctorCode('CUSTOM'), /Indisponível/)
 })
+
+test('fictional patients have distinct, realistic-looking activity histories', async () => {
+  const patients = await doctorDemoRepository.listPatients()
+  const ana = await doctorDemoRepository.loadPatient(patients[0].patient_id)
+  const bruno = await doctorDemoRepository.loadPatient(patients[1].patient_id)
+  const carla = await doctorDemoRepository.loadPatient(patients[2].patient_id)
+
+  assert.equal(ana.entries.length, 13)
+  assert.ok(ana.entries[0].weight_kg < ana.entries.at(-1).weight_kg)
+  assert.ok(ana.habitLogs.length > 0)
+
+  assert.equal(bruno.entries.length, 5)
+  const brunoWeights = bruno.entries.map((entry) => entry.weight_kg)
+  assert.ok(Math.max(...brunoWeights) - Math.min(...brunoWeights) < 0.3)
+  const dates = bruno.entries.map((entry) => Date.parse(`${entry.entry_date}T00:00:00Z`))
+  assert.ok(dates.slice(1).some((date, index) => (dates[index] - date) / 86_400_000 > 20))
+
+  assert.ok(carla.entries.length >= 6)
+  assert.ok(carla.entries.every((entry) => entry.weight_kg === null && entry.waist_cm === null))
+  assert.ok(carla.entries.every((entry) => entry.sleep_minutes > 0 && entry.activity_minutes > 0))
+  assert.ok(carla.habitLogs.length > 0)
+})

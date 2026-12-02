@@ -84,7 +84,11 @@ export default function DoctorPatient() {
           </button>
         </>
       ) : !data ? (
-        <p role="status">Carregando evolução autorizada...</p>
+        <p role="status">
+          {isDoctorDemo
+            ? 'Carregando dados da demonstração...'
+            : 'Carregando evolução autorizada...'}
+        </p>
       ) : (
         <>
           <MetabolicCard className="mb-6">
@@ -147,13 +151,15 @@ export default function DoctorPatient() {
                 ? 'Dados fictícios para demonstração, em modo somente leitura. Não representam um paciente real.'
                 : 'Visualização autorizada pelo paciente, somente leitura. As anotações não substituem avaliação clínica.'}
             </p>
-            <button
-              type="button"
-              onClick={() => setReload((value) => value + 1)}
-              className="mt-4 py-2 text-sm font-semibold text-soma-700"
-            >
-              Atualizar evolução
-            </button>
+            {!isDoctorDemo && (
+              <button
+                type="button"
+                onClick={() => setReload((value) => value + 1)}
+                className="mt-4 py-2 text-sm font-semibold text-soma-700"
+              >
+                Atualizar evolução
+              </button>
+            )}
           </MetabolicCard>
           <EvolutionContent
             entries={data.entries}

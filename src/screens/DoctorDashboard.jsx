@@ -218,14 +218,6 @@ export default function DoctorDashboard() {
       <p className="mt-2 break-words text-sm text-soma-600">
         {isDoctorDemo ? 'Perfil profissional fictício' : `${profile.professional_name} · ${professionalIdentity(profile)}`}
       </p>
-      {isDoctorDemo && (
-        <MetabolicCard className="my-6">
-          <h2 className="font-semibold">Ambiente de demonstração</h2>
-          <p className="mt-2 text-sm leading-6 text-soma-600">
-            Os três prontuários abaixo são sintéticos. A busca e a visualização são demonstrativas; nenhuma autorização real é consultada.
-          </p>
-        </MetabolicCard>
-      )}
       {!isDoctorDemo && <MetabolicCard className="my-6">
         <h2 className="font-semibold">Seu código para os pacientes</h2>
         <p className="mt-2 text-sm leading-6 text-soma-600">
@@ -309,14 +301,16 @@ export default function DoctorDashboard() {
           className="min-w-0 flex-1"
           onChange={(event) => setSearch(event.target.value)}
         />
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => setReload((value) => value + 1)}
-          className="py-3 text-sm font-semibold text-soma-700"
-        >
-          Atualizar pacientes
-        </button>
+        {!isDoctorDemo && (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setReload((value) => value + 1)}
+            className="py-3 text-sm font-semibold text-soma-700"
+          >
+            Atualizar pacientes
+          </button>
+        )}
       </div>
       {loading ? (
         <p role="status">Carregando pacientes...</p>

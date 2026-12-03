@@ -31,6 +31,7 @@ import { homologationEnabled } from './config/homologation'
 import { calculatorsEnabled } from './config/calculators.js'
 import { glp1TreatmentVisible } from './config/phase10.js'
 import { deviceImportVisible } from './config/deviceImport.js'
+import { doctorDemoEnabled } from './config/doctorDemo.js'
 import {
   ClinicalDoctorPreview,
   ClinicalHub,
@@ -47,8 +48,8 @@ const IntegrationsPreview = lazy(() => import('./screens/IntegrationsPreview'))
 
 export default function App() {
   useEffect(() => {
-    document.title = `${phase3Preview.requested ? '[Prévia Fase 3] ' : homologationEnabled ? '[Prévia] ' : ''}${brand.siteTitle}`
-    if (!homologationEnabled && !phase3Preview.requested) return
+    document.title = `${doctorDemoEnabled ? '[Demonstração profissional] ' : phase3Preview.requested ? '[Prévia Fase 3] ' : homologationEnabled ? '[Prévia] ' : ''}${brand.siteTitle}`
+    if (!homologationEnabled && !phase3Preview.requested && !doctorDemoEnabled) return
     const robots = document.createElement('meta')
     robots.name = 'robots'
     robots.content = 'noindex, nofollow, noarchive'

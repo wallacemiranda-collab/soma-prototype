@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const phase3Branch = 'codex/fase3-previa'
+const doctorDemoBranch = 'codex/doctor-demo-preview'
 const calculatorPreviewBranches = new Set([
   'codex/fase8-privacidade',
   'codex/publicar-calculadoras',
@@ -20,6 +21,21 @@ const phase3Environment = {
   VITE_HOMOLOGATION_ENABLED: 'false',
   VITE_CLINICAL_PREVIEW_ENABLED: 'false',
   VITE_CLINICAL_INTEGRATION_ENABLED: 'false',
+  VITE_GOOGLE_AUTH_ENABLED: 'false',
+}
+const doctorDemoEnvironment = {
+  VITE_DOCTOR_DEMO_ENABLED: 'true',
+  VITE_DOCTOR_DEMO_PREVIEW: 'true',
+  VITE_SUPABASE_URL: '',
+  VITE_SUPABASE_ANON_KEY: '',
+  VITE_CALCULATORS_ENABLED: 'true',
+  VITE_PHASE3_PREVIEW_ENABLED: 'false',
+  VITE_GLP1_TREATMENT_ENABLED: 'false',
+  VITE_DEVICE_IMPORT_ENABLED: 'false',
+  VITE_HOMOLOGATION_ENABLED: 'false',
+  VITE_CLINICAL_PREVIEW_ENABLED: 'false',
+  VITE_CLINICAL_INTEGRATION_ENABLED: 'false',
+  VITE_REMINDERS_HOMOLOGATION_ENABLED: 'false',
   VITE_GOOGLE_AUTH_ENABLED: 'false',
 }
 const calculatorPreviewEnvironment = {
@@ -66,11 +82,18 @@ export function getBuildEnvironment(environment = process.env) {
 
   const isPhase3Preview =
     isVercelPreview && env.VERCEL_GIT_COMMIT_REF === phase3Branch
+  const isDoctorDemoPreview =
+    isVercelPreview && env.VERCEL_GIT_COMMIT_REF === doctorDemoBranch
   const isCalculatorPreview =
     isVercelPreview && calculatorPreviewBranches.has(env.VERCEL_GIT_COMMIT_REF)
   const isCalculatorProduction = isVercelProduction
 
-  if (isPhase3Preview) Object.assign(env, phase3Environment)
+  if (isDoctorDemoPreview) {
+    if (hasForbiddenClientKey(env))
+      throw new Error('Professional demo previews cannot expose client-side secrets.')
+    Object.assign(env, doctorDemoEnvironment)
+  }
+  else if (isPhase3Preview) Object.assign(env, phase3Environment)
   else if (isCalculatorPreview) {
     if (
       env.VITE_SUPABASE_URL !== `https://${calculatorPreviewProject}.supabase.co` ||
@@ -91,6 +114,8 @@ export function getBuildEnvironment(environment = process.env) {
         'Production calculator builds require the production URL and only a public Supabase key.',
       )
     Object.assign(env, {
+      VITE_DOCTOR_DEMO_ENABLED: 'false',
+      VITE_DOCTOR_DEMO_PREVIEW: 'false',
       VITE_CALCULATORS_ENABLED: 'true',
       VITE_HOMOLOGATION_ENABLED: 'false',
       VITE_CLINICAL_INTEGRATION_ENABLED: 'true',
@@ -101,6 +126,8 @@ export function getBuildEnvironment(environment = process.env) {
       VITE_DEVICE_IMPORT_ENABLED: 'false',
     })
   } else if (isVercelPreview) {
+    env.VITE_DOCTOR_DEMO_ENABLED = 'false'
+    env.VITE_DOCTOR_DEMO_PREVIEW = 'false'
     env.VITE_PHASE3_PREVIEW_ENABLED = 'false'
     env.VITE_REMINDERS_HOMOLOGATION_ENABLED = 'false'
     env.VITE_CALCULATORS_ENABLED = 'false'
@@ -111,13 +138,14 @@ export function getBuildEnvironment(environment = process.env) {
   return {
     env,
     isPhase3Preview,
+    isDoctorDemoPreview,
     isCalculatorPreview,
     isCalculatorProduction,
   }
 }
 
 export function build() {
-  const { env, isPhase3Preview } = getBuildEnvironment()
+  const { env, isPhase3Preview, isDoctorDemoPreview } = getBuildEnvironment()
   const result = spawnSync(
     process.execPath,
     [resolve('node_modules/vite/bin/vite.js'), 'build'],
@@ -127,7 +155,7 @@ export function build() {
   if (result.error) throw result.error
   if (result.status !== 0) process.exit(result.status ?? 1)
 
-  if (isPhase3Preview) {
+  if (isPhase3Preview || isDoctorDemoPreview) {
     mkdirSync(resolve('dist'), { recursive: true })
     writeFileSync(resolve('dist/robots.txt'), 'User-agent: *\nDisallow: /\n')
   }

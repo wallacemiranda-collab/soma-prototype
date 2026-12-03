@@ -14,6 +14,7 @@ import {
   dateBefore,
   formatDate,
   formatNumber,
+  formatSleepDuration,
   weeklyHabitProgress,
 } from '../lib/patientData'
 
@@ -43,6 +44,14 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
     weights.length > 1 ? Number(current) - Number(weights[0].weight_kg) : null
   const waists = visible
     .filter((entry) => entry.waist_cm != null)
+    .slice()
+    .reverse()
+  const sleep = visible
+    .filter((entry) => Number(entry.sleep_minutes) > 0)
+    .slice()
+    .reverse()
+  const movement = visible
+    .filter((entry) => entry.activity_minutes != null)
     .slice()
     .reverse()
   const latestWeight = weights.at(-1)
@@ -96,7 +105,9 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
         <MetabolicCard>
           <p className="text-sm text-soma-600">Último peso no período</p>
           <p className="mt-2 text-xl font-semibold">
-            {formatNumber(current, ' kg')}
+            {readOnly && current == null
+              ? 'Não informado'
+              : formatNumber(current, ' kg')}
           </p>
         </MetabolicCard>
         <MetabolicCard>
@@ -169,38 +180,42 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
           </div>
         </>
       )}
-      <MetabolicCard className="mt-5">
-        <h2 className="mb-4 font-semibold">Peso registrado</h2>
-        {weights.length ? (
-          <EvolutionGraph
-            points={weights.map((entry) => ({
-              day: formatDate(entry.entry_date),
-              value: Number(entry.weight_kg),
-            }))}
-            label="Peso registrado, em quilogramas"
-          />
-        ) : (
-          <p className="text-sm text-soma-600">
-            Ainda não há medidas de peso neste período.
-          </p>
-        )}
-      </MetabolicCard>
-      <MetabolicCard className="mt-5">
-        <h2 className="mb-4 font-semibold">Cintura registrada</h2>
-        {waists.length ? (
-          <EvolutionGraph
-            points={waists.map((entry) => ({
-              day: formatDate(entry.entry_date),
-              value: Number(entry.waist_cm),
-            }))}
-            label="Cintura registrada, em centímetros"
-          />
-        ) : (
-          <p className="text-sm text-soma-600">
-            Ainda não há medidas de cintura neste período.
-          </p>
-        )}
-      </MetabolicCard>
+      <MetricEvolutionCard
+        title="Peso registrado"
+        label="Peso registrado, em quilogramas"
+        unit="kg"
+        entries={weights}
+        getValue={(entry) => entry.weight_kg}
+        emptyMessage="Ainda não há medidas de peso neste período."
+        readOnly={readOnly}
+      />
+      <MetricEvolutionCard
+        title="Cintura registrada"
+        label="Cintura registrada, em centímetros"
+        unit="cm"
+        entries={waists}
+        getValue={(entry) => entry.waist_cm}
+        emptyMessage="Ainda não há medidas de cintura neste período."
+        readOnly={readOnly}
+      />
+      <MetricEvolutionCard
+        title="Sono registrado"
+        label="Sono registrado, em minutos por noite"
+        unit="sleep"
+        entries={sleep}
+        getValue={(entry) => entry.sleep_minutes}
+        emptyMessage="Ainda não há registros de sono neste período."
+        readOnly={readOnly}
+      />
+      <MetricEvolutionCard
+        title="Movimento registrado"
+        label="Movimento registrado, em minutos por anotação"
+        unit="min"
+        entries={movement}
+        getValue={(entry) => entry.activity_minutes}
+        emptyMessage="Ainda não há registros de movimento neste período."
+        readOnly={readOnly}
+      />
       <MetabolicCard className="mt-5">
         <h2 className="mb-4 font-semibold">
           Hábitos marcados · últimos 7 dias
@@ -228,50 +243,60 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
           </MetabolicCard>
         ) : (
           <div className="space-y-3">
-            {visible.slice(0, count).map((entry) => (
-              <MetabolicCard key={entry.id}>
-                <h3 className="font-semibold">
-                  {new Intl.DateTimeFormat('pt-BR', {
-                    dateStyle: 'medium',
-                  }).format(new Date(`${entry.entry_date}T12:00:00`))}
-                </h3>
-                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                  {[
-                    ['Peso', formatNumber(entry.weight_kg, ' kg')],
-                    ['Cintura', formatNumber(entry.waist_cm, ' cm')],
-                    [
-                      'Altura de referência',
-                      formatNumber(entry.height_cm, ' cm'),
-                    ],
-                    [
-                      'Sono',
-                      formatNumber(
-                        entry.sleep_minutes === null
-                          ? null
-                          : entry.sleep_minutes / 60,
-                        ' h',
-                      ),
-                    ],
-                    ['Movimento', formatNumber(entry.activity_minutes, ' min')],
-                    ['Água', formatNumber(entry.water_liters, ' L')],
-                    ['Bem-estar', formatNumber(entry.mood_score, '/10')],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <dt className="text-xs text-soma-600">{label}</dt>
-                      <dd className="mt-1">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {!readOnly && (
-                  <Link
-                    to={`/registro?data=${entry.entry_date}`}
-                    className="mt-4 inline-block text-sm font-semibold text-soma-600"
-                  >
-                    Editar registro
-                  </Link>
-                )}
-              </MetabolicCard>
-            ))}
+            {visible.slice(0, count).map((entry) => {
+              const fields = [
+                ['Peso', entry.weight_kg, ' kg'],
+                ['Cintura', entry.waist_cm, ' cm'],
+                ['Altura de referência', entry.height_cm, ' cm'],
+                ['Sono', entry.sleep_minutes, 'sleep'],
+                ['Movimento', entry.activity_minutes, ' min'],
+                ['Água', entry.water_liters, ' L'],
+                ['Bem-estar', entry.mood_score, '/10'],
+              ]
+              const availableFields = readOnly
+                ? fields.filter(
+                    ([, value, unit]) =>
+                      value != null &&
+                      (unit !== 'sleep' || Number(value) > 0),
+                  )
+                : fields
+
+              return (
+                <MetabolicCard key={entry.id}>
+                  <h3 className="font-semibold">
+                    {new Intl.DateTimeFormat('pt-BR', {
+                      dateStyle: 'medium',
+                    }).format(new Date(`${entry.entry_date}T12:00:00`))}
+                  </h3>
+                  {availableFields.length ? (
+                    <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                      {availableFields.map(([label, value, unit]) => (
+                        <div key={label}>
+                          <dt className="text-xs text-soma-600">{label}</dt>
+                          <dd className="mt-1">
+                            {unit === 'sleep'
+                              ? formatSleepDuration(value)
+                              : formatNumber(value, unit)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <p className="mt-3 text-sm text-soma-600">
+                      Este registro não contém medidas ou hábitos informados.
+                    </p>
+                  )}
+                  {!readOnly && (
+                    <Link
+                      to={`/registro?data=${entry.entry_date}`}
+                      className="mt-4 inline-block text-sm font-semibold text-soma-600"
+                    >
+                      Editar registro
+                    </Link>
+                  )}
+                </MetabolicCard>
+              )
+            })}
             {visible.length > count && (
               <button
                 type="button"
@@ -285,5 +310,43 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
         )}
       </section>
     </>
+  )
+}
+
+function MetricEvolutionCard({
+  title,
+  label,
+  unit,
+  entries,
+  getValue,
+  emptyMessage,
+  readOnly,
+}) {
+  if (readOnly && !entries.length) return null
+
+  const points = entries.map((entry) => ({
+    day: formatDate(entry.entry_date),
+    value: Number(getValue(entry)),
+  }))
+  const latestValue = points.at(-1)?.value
+  const latestLabel =
+    unit === 'sleep'
+      ? formatSleepDuration(latestValue)
+      : formatNumber(latestValue, unit === 'kg' ? ' kg' : ` ${unit}`)
+
+  return (
+    <MetabolicCard className="mt-5">
+      <h2 className="mb-2 font-semibold">{title}</h2>
+      {points.length ? (
+        <>
+          <p className="mb-3 text-sm text-soma-600">
+            Registro mais recente: <strong>{latestLabel}</strong>
+          </p>
+          <EvolutionGraph points={points} label={label} />
+        </>
+      ) : (
+        <p className="text-sm text-soma-600">{emptyMessage}</p>
+      )}
+    </MetabolicCard>
   )
 }

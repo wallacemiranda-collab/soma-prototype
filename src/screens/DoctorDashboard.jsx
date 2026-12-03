@@ -11,10 +11,12 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { states, sharingDeadline, professionalIdentity } from '../lib/sharing'
 import { sharingRepository } from '../services/sharingService'
+import { doctorDemoRepository } from '../services/doctorDemoRepository.js'
 
 export default function DoctorDashboard() {
   const { profile, setProfile } = useDoctor()
-  const { user } = useAuth()
+  const { user, isDoctorDemo } = useAuth()
+  const repository = isDoctorDemo ? doctorDemoRepository : sharingRepository
   const [values, setValues] = useState({
     professional_name: user.user_metadata?.full_name ?? '',
     profession: 'Medicina',
@@ -39,7 +41,7 @@ export default function DoctorDashboard() {
     if (!profile) return
     let active = true
     setLoading(true)
-    sharingRepository
+    repository
       .listPatients()
       .then((rows) => {
         if (active) {
@@ -59,14 +61,15 @@ export default function DoctorDashboard() {
     return () => {
       active = false
     }
-  }, [profile?.user_id, reload])
+  }, [profile?.user_id, reload, repository])
   async function register(event) {
     event.preventDefault()
+    if (isDoctorDemo) return
     if (pending) return
     setPending(true)
     setError('')
     try {
-      setProfile(await sharingRepository.registerDoctor(values))
+      setProfile(await repository.registerDoctor(values))
     } catch (failure) {
       setError(
         failure instanceof Error
@@ -79,12 +82,13 @@ export default function DoctorDashboard() {
   }
   async function saveCode(event) {
     event.preventDefault()
+    if (isDoctorDemo) return
     if (pending || !profile) return
     setPending(true)
     setCodeError('')
     setCodeMessage('')
     try {
-      setProfile(await sharingRepository.updateDoctorCode(code))
+      setProfile(await repository.updateDoctorCode(code))
       setCodeMessage(
         'Código atualizado. As autorizações existentes continuam válidas.',
       )
@@ -100,6 +104,8 @@ export default function DoctorDashboard() {
   }
   const change = (key, value) =>
     setValues((current) => ({ ...current, [key]: value }))
+  if (!profile && isDoctorDemo)
+    return <p role="status">Carregando a demonstração profissional...</p>
   if (!profile)
     return (
       <>
@@ -210,9 +216,9 @@ export default function DoctorDashboard() {
     <>
       <h1 className="text-2xl font-semibold">Meus pacientes</h1>
       <p className="mt-2 break-words text-sm text-soma-600">
-        {profile.professional_name} · {professionalIdentity(profile)}
+        {isDoctorDemo ? 'Perfil profissional fictício' : `${profile.professional_name} · ${professionalIdentity(profile)}`}
       </p>
-      <MetabolicCard className="my-6">
+      {!isDoctorDemo && <MetabolicCard className="my-6">
         <h2 className="font-semibold">Seu código para os pacientes</h2>
         <p className="mt-2 text-sm leading-6 text-soma-600">
           Envie este código ao paciente. Ele deve abrir Compartilhar evolução,
@@ -286,7 +292,7 @@ export default function DoctorDashboard() {
           Cadastro declarado, sem validação automática do registro. O código não
           concede acesso sem a autorização do paciente.
         </p>
-      </MetabolicCard>
+      </MetabolicCard>}
       <Feedback error={error} />
       <div className="my-5 flex flex-wrap items-end gap-4">
         <FormField
@@ -295,14 +301,16 @@ export default function DoctorDashboard() {
           className="min-w-0 flex-1"
           onChange={(event) => setSearch(event.target.value)}
         />
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => setReload((value) => value + 1)}
-          className="py-3 text-sm font-semibold text-soma-700"
-        >
-          Atualizar pacientes
-        </button>
+        {!isDoctorDemo && (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setReload((value) => value + 1)}
+            className="py-3 text-sm font-semibold text-soma-700"
+          >
+            Atualizar pacientes
+          </button>
+        )}
       </div>
       {loading ? (
         <p role="status">Carregando pacientes...</p>
@@ -312,10 +320,9 @@ export default function DoctorDashboard() {
             <MetabolicCard key={patient.patient_id}>
               <h2 className="font-semibold">{patient.full_name}</h2>
               <p className="mt-2 text-xs text-soma-600">
-                Acesso:{' '}
-                {patient.expires_at
-                  ? sharingDeadline(patient.expires_at)
-                  : 'Até o paciente revogar'}
+                {isDoctorDemo
+                  ? 'Paciente fictício'
+                  : `Acesso: ${patient.expires_at ? sharingDeadline(patient.expires_at) : 'Até o paciente revogar'}`}
               </p>
               <Link
                 to={`/profissional/pacientes/${patient.patient_id}`}

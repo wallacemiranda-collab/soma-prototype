@@ -11,6 +11,7 @@ import {
 import { requestPasswordReset } from '../services/authService'
 import { homologationEnabled } from '../config/homologation'
 import { phase3Preview } from '../config/phase3Preview'
+import { doctorDemoEnabled } from '../config/doctorDemo.js'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -20,7 +21,9 @@ export default function Login() {
     signUp,
     signInGoogle,
     startDemo,
+    startDoctorDemo,
     isDemo,
+    isDoctorDemo,
     isAuthenticated,
     isLoading,
     accessMode,
@@ -70,7 +73,12 @@ export default function Login() {
         : '/home'
 
   if (!isLoading && isAuthenticated)
-    return <Navigate to={isDemo ? '/home' : destination} replace />
+    return (
+      <Navigate
+        to={isDoctorDemo ? '/profissional' : isDemo ? '/home' : destination}
+        replace
+      />
+    )
 
   function changeMode(next) {
     setMode(next)
@@ -308,6 +316,25 @@ export default function Login() {
           <p className="mt-1 text-xs text-soma-600">
             Dados fictícios. Nenhum cadastro necessário.
           </p>
+          {doctorDemoEnabled && selectedMode === 'doctor' && mode === 'signin' && (
+            <div className="mt-5 rounded-2xl border border-soma-200 bg-white p-4 text-left">
+              <p className="text-sm leading-6 text-soma-600">
+                Veja a área profissional com três pacientes fictícios. Esta prévia não acessa nem altera dados de pacientes reais.
+              </p>
+              <PrimaryButton
+                type="button"
+                className="mt-4 w-full"
+                disabled={pending || isLoading}
+                onClick={() => {
+                  if (!startDoctorDemo()) return
+                  setAccessMode('doctor')
+                  navigate('/profissional', { replace: true })
+                }}
+              >
+                Explorar demonstração profissional
+              </PrimaryButton>
+            </div>
+          )}
         </div>
       </main>
     </div>

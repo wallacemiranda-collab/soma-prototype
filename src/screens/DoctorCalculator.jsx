@@ -13,6 +13,8 @@ import { localDate } from '../lib/patientData.js'
 import { calculatorRepository } from '../services/calculatorService.js'
 import { sharingRepository } from '../services/sharingService.js'
 import DoctorCalculatorTools from '../components/DoctorCalculatorTools.jsx'
+import { useAuth } from '../contexts/AuthContext'
+import { doctorDemoRepository } from '../services/doctorDemoRepository.js'
 
 function dateLabel(value) {
   if (!value) return 'Data indisponível'
@@ -32,6 +34,9 @@ function scoreLabel(value) {
 export default function DoctorCalculator() {
   const { patientId } = useParams()
   const { profile: professional } = useDoctor()
+  const { isDoctorDemo } = useAuth()
+  const sharing = isDoctorDemo ? doctorDemoRepository : sharingRepository
+  const calculators = isDoctorDemo ? doctorDemoRepository : calculatorRepository
   const [initialTestDate] = useState(() => localDate())
   const [patient, setPatient] = useState(null)
   const [history, setHistory] = useState([])
@@ -51,12 +56,12 @@ export default function DoctorCalculator() {
   useEffect(() => {
     let active = true
     Promise.all([
-      sharingRepository.loadPatientProfile(patientId),
-      calculatorRepository.listForDoctor(patientId),
+      sharing.loadPatientProfile(patientId),
+      calculators.listForDoctor(patientId),
     ])
       .then(async ([profile, rows]) => {
         if (!active) return
-        if (!(await sharingRepository.canRead(patientId)))
+        if (!(await sharing.canRead(patientId)))
           throw new Error('Patient authorization required')
         if (!active) return
         setPatient(profile)
@@ -75,16 +80,17 @@ export default function DoctorCalculator() {
     return () => {
       active = false
     }
-  }, [initialTestDate, patientId])
+  }, [initialTestDate, patientId, sharing, calculators])
 
   useEffect(() => {
+    if (isDoctorDemo) return
     let active = true
     let checking = false
     async function verifyAccess() {
       if (!active || checking) return
       checking = true
       try {
-        if (!(await sharingRepository.canRead(patientId)) && active) {
+        if (!(await sharing.canRead(patientId)) && active) {
           setPatient(null)
           setHistory([])
           setPreview(null)
@@ -95,7 +101,7 @@ export default function DoctorCalculator() {
             alt_u_l: '',
             platelets_10e9_l: '',
           }))
-          setError('A autorização para este prontuário foi encerrada ou revogada.')
+          setError('A autorização para visualizar este paciente foi encerrada ou revogada.')
         }
       } catch {
         if (active) {
@@ -122,7 +128,7 @@ export default function DoctorCalculator() {
       window.clearInterval(interval)
       window.removeEventListener('focus', verifyAccess)
     }
-  }, [patientId])
+  }, [isDoctorDemo, patientId, sharing])
 
   const ageOnExamDate = ageAtDate(patient?.birth_date, form.test_date)
 
@@ -153,12 +159,12 @@ export default function DoctorCalculator() {
   }
 
   async function save() {
-    if (!preview) return
+    if (!preview || isDoctorDemo) return
     setBusy(true)
     setError('')
     setMessage('')
     try {
-      const row = await calculatorRepository.saveDoctorFib4(patientId, form)
+      const row = await calculators.saveDoctorFib4(patientId, form)
       setHistory((current) => [row, ...current])
       setPreview(row.result)
       setMessage('Resultado salvo no histórico profissional, ainda privado para o paciente.')
@@ -174,7 +180,7 @@ export default function DoctorCalculator() {
     setError('')
     setMessage('')
     try {
-      const updated = await calculatorRepository.setPatientVisibility(
+      const updated = await calculators.setPatientVisibility(
         row.id,
         !row.shared_with_patient,
       )
@@ -200,13 +206,26 @@ export default function DoctorCalculator() {
   if (!calculatorsEnabled || professional?.council !== 'CRM')
     return <Feedback error="Esta calculadora está disponível somente para médicos na prévia autorizada." />
 
-  if (loading) return <p role="status">Confirmando acesso autorizado...</p>
+  if (loading)
+    return (
+      <p role="status">
+        {isDoctorDemo
+          ? 'Carregando paciente fictício...'
+          : 'Confirmando acesso autorizado...'}
+      </p>
+    )
   if (error && !patient)
     return (
       <>
-        <Feedback error={error} />
+        <Feedback
+          error={
+            isDoctorDemo
+              ? 'Não foi possível carregar o exemplo fictício.'
+              : error
+          }
+        />
         <Link to={`/profissional/pacientes/${patientId}`} className="mt-4 inline-block font-semibold text-soma-700">
-          Voltar ao prontuário
+          Voltar ao paciente
         </Link>
       </>
     )
@@ -219,7 +238,7 @@ export default function DoctorCalculator() {
         to={`/profissional/pacientes/${patientId}`}
         className="inline-block py-2 text-sm font-semibold text-soma-700"
       >
-        Voltar ao prontuário
+        Voltar ao paciente
       </Link>
       <header>
         <p className="text-sm text-soma-600">Calculadora profissional</p>
@@ -235,6 +254,14 @@ export default function DoctorCalculator() {
           Não usar durante doença aguda. A interpretação tem menor precisão abaixo de 35 anos. A classificação é uma triagem, não um diagnóstico.
         </p>
       </Card>
+
+      {isDoctorDemo && (
+        <Card>
+          <p className="text-sm leading-6 text-soma-700">
+            Demonstração: os valores que você informar são processados somente nesta tela. O resultado não pode ser salvo nem compartilhado.
+          </p>
+        </Card>
+      )}
 
       <Card>
         <form onSubmit={calculate} className="space-y-4">
@@ -312,14 +339,14 @@ export default function DoctorCalculator() {
           <p className="mt-3 text-xs leading-5 text-soma-600">
             Este resultado é uma triagem e não substitui avaliação médica. Converse com seu médico.
           </p>
-          <PrimaryButton
+          {!isDoctorDemo && <PrimaryButton
             type="button"
             className="mt-4"
             disabled={busy || under18}
             onClick={save}
           >
             Salvar no histórico profissional
-          </PrimaryButton>
+          </PrimaryButton>}
         </Card>
       )}
 
@@ -357,7 +384,7 @@ export default function DoctorCalculator() {
             <p className="mt-3 text-xs text-soma-600">
               Valores laboratoriais ficam visíveis somente à equipe profissional autorizada.
             </p>
-            <button
+            {!isDoctorDemo && <button
               type="button"
               disabled={busy}
               onClick={() => changeVisibility(row)}
@@ -366,10 +393,10 @@ export default function DoctorCalculator() {
               {row.shared_with_patient
                 ? 'Revogar compartilhamento com o paciente'
                 : 'Compartilhar este resultado com o paciente'}
-            </button>
+            </button>}
           </Card>
         )) : (
-          <Card><p className="text-sm text-soma-700">Nenhum cálculo profissional foi salvo neste prontuário.</p></Card>
+          <Card><p className="text-sm text-soma-700">Nenhum cálculo profissional foi registrado para este paciente.</p></Card>
         )}
       </section>
 

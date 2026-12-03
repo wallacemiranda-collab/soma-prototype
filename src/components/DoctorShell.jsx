@@ -4,17 +4,18 @@ import BrandMark from './BrandMark'
 import { Feedback } from './ui'
 import { useAuth } from '../contexts/AuthContext'
 import { sharingRepository } from '../services/sharingService'
+import { doctorDemoRepository } from '../services/doctorDemoRepository.js'
 
 const DoctorContext = createContext(null)
 export const useDoctor = () => useContext(DoctorContext)
 
 export default function DoctorShell() {
-  const { user, isDemo } = useAuth()
-  return <Workspace key={`${user.id}:${isDemo}`} />
+  const { user, isDemo, isDoctorDemo } = useAuth()
+  return <Workspace key={`${user.id}:${isDemo}:${isDoctorDemo}`} />
 }
 
 function Workspace() {
-  const { isDemo, signOut, setAccessMode } = useAuth()
+  const { isDemo, isDoctorDemo, signOut, setAccessMode } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [profile, setProfile] = useState(null)
@@ -24,7 +25,21 @@ function Workspace() {
   const [reload, setReload] = useState(0)
   useEffect(() => {
     let active = true
+    if (isDoctorDemo) {
+      setLoading(true)
+      doctorDemoRepository.loadDoctor().then((value) => {
+        if (active) {
+          setProfile(value)
+          setLoading(false)
+        }
+      })
+      setError('')
+      return () => {
+        active = false
+      }
+    }
     if (isDemo) {
+      setProfile(null)
       setLoading(false)
       return
     }
@@ -46,7 +61,7 @@ function Workspace() {
     return () => {
       active = false
     }
-  }, [isDemo, reload])
+  }, [isDemo, isDoctorDemo, reload])
   async function leave() {
     setPending(true)
     setError('')
@@ -72,16 +87,28 @@ function Workspace() {
             className="flex flex-wrap items-center gap-4 text-sm font-semibold text-soma-700"
           >
             <Link to="/profissional">Meus pacientes</Link>
-            <Link to="/home" onClick={() => setAccessMode('patient')}>
-              Área do paciente
-            </Link>
+            {!isDoctorDemo && (
+              <Link to="/home" onClick={() => setAccessMode('patient')}>
+                Área do paciente
+              </Link>
+            )}
             <button type="button" disabled={pending} onClick={leave}>
-              {isDemo ? 'Entrar com minha conta' : 'Sair da conta'}
+              {isDemo ? 'Encerrar demonstração' : 'Sair da conta'}
             </button>
           </nav>
         </header>
-        {isDemo ? (
+        {isDoctorDemo && (
+          <div className="mb-6 rounded-xl border border-soma-200 bg-soma-100 p-4 text-sm text-soma-800" role="status">
+            <p className="font-semibold">Demonstração profissional · pacientes fictícios</p>
+            <p className="mt-1 text-xs leading-5">
+              Visualização somente para revisão. Não contém dados reais e não permite cadastro, compartilhamento nem gravação de cálculos.
+            </p>
+          </div>
+        )}
+        {isDemo && !isDoctorDemo ? (
           <Feedback message="A demonstração não permite cadastro profissional nem acesso a pacientes. Entre com sua conta para continuar." />
+        ) : isDoctorDemo && pathname.endsWith('/cuidados') ? (
+          <Feedback message="Os módulos clínicos não estão disponíveis na demonstração profissional." />
         ) : loading ? (
           <p role="status">Carregando área profissional...</p>
         ) : error ? (

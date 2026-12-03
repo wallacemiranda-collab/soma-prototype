@@ -8,10 +8,14 @@ import { sharingRepository } from '../services/sharingService'
 import { clinicalIntegrationEnabled } from '../config/clinicalPreview'
 import { calculatorsEnabled } from '../config/calculators.js'
 import { useDoctor } from '../components/DoctorShell'
+import { useAuth } from '../contexts/AuthContext'
+import { doctorDemoRepository } from '../services/doctorDemoRepository.js'
 
 export default function DoctorPatient() {
   const { patientId } = useParams()
   const { profile: professional } = useDoctor()
+  const { isDoctorDemo } = useAuth()
+  const repository = isDoctorDemo ? doctorDemoRepository : sharingRepository
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -20,7 +24,7 @@ export default function DoctorPatient() {
     let checking = false
     setData(null)
     setError('')
-    sharingRepository
+    repository
       .loadPatient(patientId)
       .then((value) => {
         if (active) setData(value)
@@ -37,7 +41,7 @@ export default function DoctorPatient() {
       if (checking || !active) return
       checking = true
       try {
-        if (!(await sharingRepository.canRead(patientId)) && active) {
+        if (!(await repository.canRead(patientId)) && active) {
           setData(null)
           setError('Acesso encerrado ou revogado pelo paciente.')
         }
@@ -52,14 +56,14 @@ export default function DoctorPatient() {
         checking = false
       }
     }
-    const interval = setInterval(checkAccess, 30000)
-    window.addEventListener('focus', checkAccess)
+    const interval = isDoctorDemo ? null : setInterval(checkAccess, 30000)
+    if (!isDoctorDemo) window.addEventListener('focus', checkAccess)
     return () => {
       active = false
-      clearInterval(interval)
-      window.removeEventListener('focus', checkAccess)
+      if (interval) clearInterval(interval)
+      if (!isDoctorDemo) window.removeEventListener('focus', checkAccess)
     }
-  }, [patientId, reload])
+  }, [isDoctorDemo, patientId, reload, repository])
   return (
     <>
       <Link
@@ -80,7 +84,11 @@ export default function DoctorPatient() {
           </button>
         </>
       ) : !data ? (
-        <p role="status">Carregando evolução autorizada...</p>
+        <p role="status">
+          {isDoctorDemo
+            ? 'Carregando dados da demonstração...'
+            : 'Carregando evolução autorizada...'}
+        </p>
       ) : (
         <>
           <MetabolicCard className="mb-6">
@@ -92,7 +100,7 @@ export default function DoctorPatient() {
                 Abrir calculadoras profissionais
               </Link>
             )}
-            {clinicalIntegrationEnabled && (
+            {!isDoctorDemo && clinicalIntegrationEnabled && (
               <Link
                 to={`/profissional/pacientes/${patientId}/cuidados`}
                 className="mb-4 block py-3 font-semibold text-soma-700"
@@ -122,7 +130,11 @@ export default function DoctorPatient() {
               </div>
               <div>
                 <dt className="text-soma-600">Meta pessoal de peso</dt>
-                <dd>{formatNumber(data.profile.goal_weight, ' kg')}</dd>
+                <dd>
+                  {data.profile.goal_weight == null
+                    ? 'Não definida'
+                    : formatNumber(data.profile.goal_weight, ' kg')}
+                </dd>
               </div>
               <div>
                 <dt className="text-soma-600">Objetivo de movimento</dt>
@@ -139,16 +151,19 @@ export default function DoctorPatient() {
               </div>
             </dl>
             <p className="mt-4 text-xs leading-5 text-soma-600">
-              Visualização autorizada pelo paciente, somente leitura. As
-              anotações não substituem avaliação clínica.
+              {isDoctorDemo
+                ? 'Dados fictícios para demonstração, em modo somente leitura. Não representam um paciente real.'
+                : 'Visualização autorizada pelo paciente, somente leitura. As anotações não substituem avaliação clínica.'}
             </p>
-            <button
-              type="button"
-              onClick={() => setReload((value) => value + 1)}
-              className="mt-4 py-2 text-sm font-semibold text-soma-700"
-            >
-              Atualizar evolução
-            </button>
+            {!isDoctorDemo && (
+              <button
+                type="button"
+                onClick={() => setReload((value) => value + 1)}
+                className="mt-4 py-2 text-sm font-semibold text-soma-700"
+              >
+                Atualizar evolução
+              </button>
+            )}
           </MetabolicCard>
           <EvolutionContent
             entries={data.entries}

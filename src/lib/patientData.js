@@ -174,6 +174,18 @@ export function formatNumber(value, suffix = '') {
     : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(value)}${suffix}`
 }
 
+export function formatSleepDuration(minutes) {
+  const value = Number(minutes)
+  if (!Number.isFinite(value) || value <= 0) return 'Sem registro'
+
+  const wholeMinutes = Math.floor(value)
+  const hours = Math.floor(wholeMinutes / 60)
+  const remainingMinutes = wholeMinutes % 60
+  if (hours && remainingMinutes) return `${hours} h ${remainingMinutes} min`
+  if (hours) return `${hours} h`
+  return `${remainingMinutes} min`
+}
+
 export function formatDate(value) {
   return new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit',

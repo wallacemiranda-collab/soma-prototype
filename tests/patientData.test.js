@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   dateBefore,
+  formatSleepDuration,
   habitsForDate,
   localDate,
   optionalNumber,
@@ -34,6 +35,14 @@ test('blank measurements are null, zero activity is a valid record', () => {
     validateEntry({ entry_date: localDate(), weight_kg: '   ' }),
   )
   assert.equal(optionalNumber('82,4', 1, 800, 'Peso'), 82.4)
+})
+
+test('sleep duration is shown as hours and absent or zero sleep is not a duration', () => {
+  assert.equal(formatSleepDuration(420), '7 h')
+  assert.equal(formatSleepDuration(454), '7 h 34 min')
+  assert.equal(formatSleepDuration(35), '35 min')
+  for (const value of [null, undefined, 0, -1, Infinity, 'invalid'])
+    assert.equal(formatSleepDuration(value), 'Sem registro')
 })
 
 test('invalid, fractional and injected fields cannot become patient records', () => {

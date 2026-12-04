@@ -3,6 +3,7 @@ import { useState } from 'react'
 import AppHeader from '../components/AppHeader'
 import EatingBehaviorReflection from '../components/EatingBehaviorReflection'
 import ExternalQuestionnaireCard from '../components/ExternalQuestionnaireCard'
+import { externalPrivacyNotice } from '../components/ExternalToolCard'
 import MetabolicCard from '../components/MetabolicCard'
 import { glp1EducationVideos, glp1TreatmentVisible } from '../config/phase10.js'
 
@@ -116,6 +117,9 @@ export default function Education() {
             rótulos ou julgamentos.
           </p>
         </div>
+        <p className="text-xs leading-5 text-soma-600">
+          {externalPrivacyNotice}
+        </p>
         <ExternalQuestionnaireCard
           title="Fenótipos do comportamento alimentar (EFCA)"
           description="A EFCA é uma escala externa. O site pode solicitar um código de acesso; o Endo + não reproduz as perguntas nem calcula o resultado."

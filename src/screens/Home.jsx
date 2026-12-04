@@ -12,7 +12,9 @@ import { Feedback, SectionTitle } from '../components/ui'
 import { usePatient } from '../contexts/PatientContext'
 import {
   formatDate,
+  formatDayCount,
   formatNumber,
+  dateBefore,
   habitsForDate,
   localDate,
 } from '../lib/patientData'
@@ -25,6 +27,13 @@ export default function Home() {
   const habits = habitsForDate(habitLogs, today, entries)
   const weight = entries.find((entry) => entry.weight_kg != null)
   const waist = entries.find((entry) => entry.waist_cm != null)
+  const recentDays = new Set(
+    entries
+      .filter(
+        (entry) => entry.entry_date >= dateBefore(6) && entry.entry_date <= today,
+      )
+      .map((entry) => entry.entry_date),
+  ).size
   const completed = habits.filter((habit) => habit.done).length
   async function toggle(id) {
     if (pending) return
@@ -59,18 +68,10 @@ export default function Home() {
           Registrar medidas
         </Link>
       </MetabolicCard>
-      <section className="mt-5 grid grid-cols-2 gap-3">
-        <MetabolicCard>
-          <p className="text-sm text-soma-600">Último peso</p>
-          <p className="mt-2 text-xl font-semibold">
-            {formatNumber(weight?.weight_kg, ' kg')}
-          </p>
-          {weight && (
-            <p className="mt-2 text-xs text-soma-600">
-              {formatDate(weight.entry_date)}
-            </p>
-          )}
-        </MetabolicCard>
+      <section
+        aria-label="Resumo de medidas"
+        className="mt-5 grid grid-cols-2 gap-3"
+      >
         <MetabolicCard>
           <p className="text-sm text-soma-600">Última cintura</p>
           <p className="mt-2 text-xl font-semibold">
@@ -79,6 +80,26 @@ export default function Home() {
           {waist && (
             <p className="mt-2 text-xs text-soma-600">
               {formatDate(waist.entry_date)}
+            </p>
+          )}
+        </MetabolicCard>
+        <MetabolicCard>
+          <p className="text-sm text-soma-600">Registros nesta semana</p>
+          <p className="mt-2 text-xl font-semibold">
+            {formatDayCount(recentDays)}
+          </p>
+          <p className="mt-2 text-xs text-soma-600">
+            com registro nos últimos 7 dias
+          </p>
+        </MetabolicCard>
+        <MetabolicCard>
+          <p className="text-sm text-soma-600">Último peso</p>
+          <p className="mt-2 text-xl font-semibold">
+            {formatNumber(weight?.weight_kg, ' kg')}
+          </p>
+          {weight && (
+            <p className="mt-2 text-xs text-soma-600">
+              {formatDate(weight.entry_date)}
             </p>
           )}
         </MetabolicCard>
@@ -104,7 +125,7 @@ export default function Home() {
       <div className="mt-5">
         <AIInsightCard>
           {entries.length
-            ? `Você tem registros em ${entries.length} dia(s). Consulte sua evolução para rever suas anotações.`
+            ? `Você tem registros em ${formatDayCount(entries.length)}. Consulte sua evolução para rever suas anotações.`
             : 'Sua jornada começa com o primeiro registro. Não é preciso preencher tudo de uma vez.'}
         </AIInsightCard>
       </div>

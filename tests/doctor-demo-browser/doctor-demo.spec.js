@@ -51,6 +51,10 @@ test('professional demo shows synthetic patients and keeps every request local',
   await page.getByLabel('Plaquetas (10⁹/L)').fill('250')
   await page.getByRole('button', { name: 'Calcular FIB-4' }).click()
   await expect(page.getByText('Resultado da triagem')).toBeVisible()
+  await expect(
+    page.getByText('Resultado de triagem; interpretar no contexto clínico.'),
+  ).toBeVisible()
+  await expect(page.getByText(/Converse com seu médico/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Salvar no histórico profissional' })).toHaveCount(0)
 
   await page.goto('/profissional/pacientes/1a000001-0000-4000-8000-000000000001/cuidados')

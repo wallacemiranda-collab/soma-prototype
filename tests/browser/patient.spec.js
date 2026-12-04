@@ -94,9 +94,9 @@ test('patient calculator tab includes FINDRISC and clearly separated external to
   ui,
 }) => {
   await ui.login()
-  await expect(page.getByRole('link', { name: 'Cálculos', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Cálculos', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Calculadoras', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ferramentas', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Ferramentas', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Ferramentas', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'FINDRISC', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Calcular FINDRISC', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Abrir calculadora oficial PREVENT (AHA)' }))
@@ -113,10 +113,115 @@ test('patient calculator tab includes FINDRISC and clearly separated external to
     .toHaveAttribute('href', 'https://www.stopbang.ca/')
   await expect(page.getByRole('link', { name: 'Acessar o site oficial da Epworth' }))
     .toHaveAttribute('href', 'https://epworthsleepinessscale.com/')
+  const externalTools = page.getByRole('region', { name: 'Ferramentas externas' })
+  const externalQuestionnaires = page.getByRole('region', {
+    name: 'Questionários em sites externos',
+  })
+  const privacyNotice =
+    'O Endo + não preenche nem salva respostas destes sites. Os links abrem serviços externos; consulte a política de privacidade de cada serviço.'
+  await expect(externalTools.getByText(privacyNotice, { exact: true })).toHaveCount(1)
+  await expect(
+    externalQuestionnaires.getByText(privacyNotice, { exact: true }),
+  ).toHaveCount(1)
+  await expect(
+    page.getByRole('link', {
+      name: 'Comportamento alimentar: ver em Educação',
+      exact: true,
+    }),
+  ).toHaveAttribute('href', '/educacao')
+  await expect(
+    externalQuestionnaires.getByRole('heading', {
+      name: 'Fenótipos do comportamento alimentar (EFCA)',
+    }),
+  ).toHaveCount(0)
   for (const label of ['SARC-F', 'PHQ-9', 'GAD-7', 'AUDIT-C'])
     await expect(page.getByText(label, { exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Abrir calculadora de pesquisa da Mayo Clinic' }))
     .toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Educação', exact: true }).click()
+  const eatingBehavior = page.getByRole('region', {
+    name: 'Comportamento alimentar',
+  })
+  await expect(
+    eatingBehavior.getByRole('heading', {
+      name: 'Fenótipos do comportamento alimentar (EFCA)',
+    }),
+  ).toBeVisible()
+  await expect(
+    eatingBehavior.getByText(privacyNotice, { exact: true }),
+  ).toHaveCount(1)
+  await expect(eatingBehavior.getByText(/sem rótulos ou julgamentos/)).toBeVisible()
+  await page.goto('/calculadoras')
+  await expect(page.getByRole('heading', { name: 'Ferramentas', exact: true })).toBeVisible()
+})
+
+test('home prioritizes waist and weekly record days over weight', async ({
+  page,
+  ui,
+}) => {
+  for (let offset = 0; offset < 3; offset += 1) {
+    ui.data().entries.push({
+      id: `home-entry-${offset}`,
+      entry_date: dateBefore(offset),
+      weight_kg: 80 + offset,
+      waist_cm: 95 - offset,
+      height_cm: null,
+      sleep_minutes: null,
+      activity_minutes: null,
+      water_liters: null,
+      mood_score: null,
+    })
+  }
+  await ui.login()
+  const summary = page.getByRole('region', { name: 'Resumo de medidas' })
+  const summaryText = await summary.innerText()
+  expect(summaryText.indexOf('Última cintura')).toBeLessThan(
+    summaryText.indexOf('Registros nesta semana'),
+  )
+  expect(summaryText.indexOf('Registros nesta semana')).toBeLessThan(
+    summaryText.indexOf('Último peso'),
+  )
+  await expect(summary.getByText('3 dias', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText(/Você tem registros em 3 dias\./),
+  ).toBeVisible()
+  expect(await page.locator('main').innerText()).not.toContain('dia(s)')
+})
+
+test('FINDRISC date details do not duplicate month punctuation', async ({
+  page,
+  ui,
+}) => {
+  ui.data().entries.push({
+    id: 'findrisc-date-entry',
+    entry_date: localDate(),
+    weight_kg: 82,
+    waist_cm: 90,
+    height_cm: 170,
+    sleep_minutes: null,
+    activity_minutes: null,
+    water_liters: null,
+    mood_score: null,
+  })
+  await ui.login()
+  await page.getByRole('link', { name: 'Ferramentas', exact: true }).click()
+  const screening = page.getByRole('region', { name: 'Triagem no Endo +' })
+  await expect(screening.getByText(/Preenchido pelo IMC do registro/)).toBeVisible()
+  expect(await screening.innerText()).not.toContain('..')
+})
+
+test('FINDRISC leaves BMI empty when no weight is recorded', async ({
+  page,
+  ui,
+}) => {
+  await ui.login()
+  await page.getByRole('link', { name: 'Ferramentas', exact: true }).click()
+  const screening = page.getByRole('region', { name: 'Triagem no Endo +' })
+  await expect(screening.getByLabel('IMC (kg/m²)', { exact: true })).toHaveValue('')
+  await expect(
+    screening.getByText('Não há IMC calculável; informe seu valor atual.'),
+  ).toBeVisible()
 })
 
 test('daily measures save, survive reload and update the same row', async ({
@@ -182,6 +287,66 @@ test('evolution formats sleep minutes and does not turn missing sleep into zero 
   await page.getByRole('link', { name: 'Evolução', exact: true }).click()
   await expect(page.getByText('Sem registro', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('0 h 0 min', { exact: true })).toHaveCount(0)
+  const periodRecords = page.getByRole('region', {
+    name: 'Registros no período',
+  })
+  await expect(periodRecords.getByText('Sono', { exact: true })).toHaveCount(0)
+  await expect(
+    periodRecords.getByText('Sem registro', { exact: true }),
+  ).toHaveCount(0)
+})
+
+test('patient record history hides empty fields and labels empty entries', async ({
+  page,
+  ui,
+}) => {
+  const emptyMeasures = {
+    weight_kg: null,
+    waist_cm: null,
+    height_cm: null,
+    sleep_minutes: null,
+    activity_minutes: null,
+    water_liters: null,
+    mood_score: null,
+  }
+  ui.data().entries.push(
+    {
+      id: 'partial-entry',
+      entry_date: localDate(),
+      ...emptyMeasures,
+      weight_kg: 82.4,
+    },
+    {
+      id: 'empty-entry',
+      entry_date: dateBefore(1),
+      ...emptyMeasures,
+    },
+  )
+  await ui.login()
+  await page.getByRole('link', { name: 'Evolução', exact: true }).click()
+  const evolutionSummary = page.getByRole('region', {
+    name: 'Resumo da evolução',
+  })
+  await expect(
+    evolutionSummary.getByText('Dias com registro no período', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    evolutionSummary.getByText('Última cintura', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    evolutionSummary.getByText('Último peso no período', { exact: true }),
+  ).toHaveCount(0)
+  const periodRecords = page.getByRole('region', {
+    name: 'Registros no período',
+  })
+  await expect(periodRecords.getByText('Peso', { exact: true })).toBeVisible()
+  await expect(periodRecords.getByText('Cintura', { exact: true })).toHaveCount(0)
+  await expect(
+    periodRecords.getByText('Sem registro', { exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    periodRecords.getByText('Registro sem medidas', { exact: true }),
+  ).toBeVisible()
 })
 
 test('blank, negative and future measurements are not submitted', async ({
@@ -541,4 +706,26 @@ test('mobile navigation fits a narrow screen and education links have real desti
   await expect(
     page.getByRole('link', { name: 'Acessar canal' }),
   ).toHaveAttribute('href', 'https://www.youtube.com/@WallaceMiranda')
+})
+
+
+test('FINDRISC rounds a calculated BMI to one decimal', async ({
+  page,
+  ui,
+}) => {
+  ui.data().entries.push({
+    id: 'findrisc-rounded-bmi-entry',
+    entry_date: localDate(),
+    weight_kg: 82,
+    waist_cm: 90,
+    height_cm: 170,
+    sleep_minutes: null,
+    activity_minutes: null,
+    water_liters: null,
+    mood_score: null,
+  })
+  await ui.login()
+  await page.getByRole('link', { name: 'Ferramentas', exact: true }).click()
+  const screening = page.getByRole('region', { name: 'Triagem no Endo +' })
+  await expect(screening.getByLabel('IMC (kg/m²)', { exact: true })).toHaveValue('28.4')
 })

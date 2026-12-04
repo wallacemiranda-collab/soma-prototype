@@ -12,6 +12,7 @@ import {
 } from '../lib/anthropometry'
 import {
   dateBefore,
+  formatDayCount,
   formatDate,
   formatNumber,
   formatSleepDuration,
@@ -56,6 +57,7 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
     .reverse()
   const latestWeight = weights.at(-1)
   const latestWaist = waists.at(-1)
+  const daysWithEntries = new Set(visible.map((entry) => entry.entry_date)).size
   const { bmi, waistHeight: ratio } = readOnly
     ? entryAnthropometry(latestWeight)
     : { bmi: null, waistHeight: null }
@@ -101,25 +103,47 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
           </button>
         ))}
       </div>
-      <section className="grid grid-cols-2 gap-3">
-        <MetabolicCard>
-          <p className="text-sm text-soma-600">Último peso no período</p>
-          <p className="mt-2 text-xl font-semibold">
-            {readOnly && current == null
-              ? 'Não informado'
-              : formatNumber(current, ' kg')}
-          </p>
-        </MetabolicCard>
-        <MetabolicCard>
-          <p className="text-sm text-soma-600">Variação no período</p>
-          <p
-            className={`mt-2 font-semibold ${difference === null ? 'text-sm' : 'text-xl'}`}
-          >
-            {difference === null
-              ? 'Sem comparação'
-              : `${difference > 0 ? '+' : ''}${formatNumber(difference, ' kg')}`}
-          </p>
-        </MetabolicCard>
+      <section aria-label="Resumo da evolução" className="grid grid-cols-2 gap-3">
+        {readOnly ? (
+          <>
+            <MetabolicCard>
+              <p className="text-sm text-soma-600">Último peso no período</p>
+              <p className="mt-2 text-xl font-semibold">
+                {current == null ? 'Não informado' : formatNumber(current, ' kg')}
+              </p>
+            </MetabolicCard>
+            <MetabolicCard>
+              <p className="text-sm text-soma-600">Variação no período</p>
+              <p
+                className={`mt-2 font-semibold ${difference === null ? 'text-sm' : 'text-xl'}`}
+              >
+                {difference === null
+                  ? 'Sem comparação'
+                  : `${difference > 0 ? '+' : ''}${formatNumber(difference, ' kg')}`}
+              </p>
+            </MetabolicCard>
+          </>
+        ) : (
+          <>
+            <MetabolicCard>
+              <p className="text-sm text-soma-600">Dias com registro no período</p>
+              <p className="mt-2 text-xl font-semibold">
+                {formatDayCount(daysWithEntries)}
+              </p>
+            </MetabolicCard>
+            <MetabolicCard>
+              <p className="text-sm text-soma-600">Última cintura</p>
+              <p className="mt-2 text-xl font-semibold">
+                {formatNumber(latestWaist?.waist_cm, ' cm')}
+              </p>
+              {latestWaist && (
+                <p className="mt-2 text-xs text-soma-600">
+                  {formatDate(latestWaist.entry_date)}
+                </p>
+              )}
+            </MetabolicCard>
+          </>
+        )}
       </section>
       {readOnly && (
         <>
@@ -225,8 +249,13 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
           label="Percentual de hábitos marcados por dia"
         />
       </MetabolicCard>
-      <section className="mt-7">
-        <h2 className="mb-4 text-lg font-semibold">Registros no período</h2>
+      <section
+        aria-labelledby="period-records-title"
+        className="mt-7"
+      >
+        <h2 id="period-records-title" className="mb-4 text-lg font-semibold">
+          Registros no período
+        </h2>
         {!visible.length ? (
           <MetabolicCard>
             <p className="text-sm text-soma-600">
@@ -253,13 +282,11 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
                 ['Água', entry.water_liters, ' L'],
                 ['Bem-estar', entry.mood_score, '/10'],
               ]
-              const availableFields = readOnly
-                ? fields.filter(
-                    ([, value, unit]) =>
-                      value != null &&
-                      (unit !== 'sleep' || Number(value) > 0),
-                  )
-                : fields
+              const availableFields = fields.filter(
+                ([, value, unit]) =>
+                  value != null &&
+                  (unit !== 'sleep' || Number(value) > 0),
+              )
 
               return (
                 <MetabolicCard key={entry.id}>
@@ -283,7 +310,7 @@ export function EvolutionContent({ entries, habitLogs, readOnly = false }) {
                     </dl>
                   ) : (
                     <p className="mt-3 text-sm text-soma-600">
-                      Este registro não contém medidas ou hábitos informados.
+                      Registro sem medidas
                     </p>
                   )}
                   {!readOnly && (

@@ -9,6 +9,10 @@ const yesNoOptions = [
   { value: 'no', label: 'Não' },
 ]
 
+function dateInSentence(value) {
+  return formatDate(value).replace(/\.$/, '')
+}
+
 export default function PatientFindrisc({
   profile,
   entries,
@@ -18,7 +22,7 @@ export default function PatientFindrisc({
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [hasDiabetes, setHasDiabetes] = useState('')
-  const { weightEntry, waistEntry, bmi } = latestAnthropometry(entries)
+  const { weightEntry, waistEntry, bmi: rawBmi } = latestAnthropometry(entries); const bmi = rawBmi === null ? null : Number(rawBmi.toFixed(1))
   const ageFromProfile = ageAtDate(profile?.birth_date, localDate())
   const profileWaistReference = ['female', 'male'].includes(profile?.sex)
     ? profile.sex
@@ -71,12 +75,12 @@ export default function PatientFindrisc({
   const bmiDetail = Object.hasOwn(answers, 'bmi')
     ? 'Valor informado por você para esta prévia.'
     : bmi !== null && weightEntry
-      ? `Preenchido pelo IMC do registro de ${formatDate(weightEntry.entry_date)}.`
+      ? `Preenchido pelo IMC do registro de ${dateInSentence(weightEntry.entry_date)}.`
       : 'Não há IMC calculável; informe seu valor atual.'
   const waistDetail = Object.hasOwn(answers, 'waistCm')
     ? 'Valor informado por você para esta prévia.'
     : waistEntry
-      ? `Preenchida pelo registro de ${formatDate(waistEntry.entry_date)}.`
+      ? `Preenchida pelo registro de ${dateInSentence(waistEntry.entry_date)}.`
       : 'Não há cintura registrada; informe sua medida atual.'
   const datesDiffer =
     weightEntry && waistEntry && weightEntry.entry_date !== waistEntry.entry_date

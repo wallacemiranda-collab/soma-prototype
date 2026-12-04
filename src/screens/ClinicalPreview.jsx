@@ -23,7 +23,12 @@ import {
   previewDoctors,
 } from '../lib/clinicalModules'
 import { moduleIsActive } from '../lib/clinicalPreviewStore'
-import { formatDate, formatNumber, localDate } from '../lib/patientData'
+import {
+  formatDate,
+  formatDayCount,
+  formatNumber,
+  localDate,
+} from '../lib/patientData'
 
 function PreviewGate({ children }) {
   const preview = useClinicalPreview()
@@ -644,7 +649,7 @@ export function ApplicationOverview({ records, plan, demo = true }) {
       </h2>
       <p>
         {plan.config.medication} · {formatNumber(plan.config.dose_mg, ' mg')} ·
-        intervalo de {plan.config.interval_days} dia(s)
+          intervalo de {formatDayCount(plan.config.interval_days)}
       </p>
       <p className="font-semibold">
         Próxima aplicação prevista:{' '}

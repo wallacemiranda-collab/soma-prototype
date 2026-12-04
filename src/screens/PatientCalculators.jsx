@@ -80,7 +80,7 @@ export default function PatientCalculators() {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-2xl font-semibold text-soma-950">Calculadoras</h1>
+        <h1 className="text-2xl font-semibold text-soma-950">Ferramentas</h1>
         <p className="mt-1 text-soma-700">
           Recursos externos e resultados compartilhados
         </p>

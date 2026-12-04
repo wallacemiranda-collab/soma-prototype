@@ -21,7 +21,7 @@ const patientItems = [
 
 const calculatorItem = {
   path: '/calculadoras',
-  label: 'Cálculos',
+  label: 'Ferramentas',
   icon: Calculator,
 }
 

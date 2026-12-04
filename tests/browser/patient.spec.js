@@ -94,9 +94,9 @@ test('patient calculator tab includes FINDRISC and clearly separated external to
   ui,
 }) => {
   await ui.login()
-  await expect(page.getByRole('link', { name: 'Cálculos', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Cálculos', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Calculadoras', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ferramentas', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Ferramentas', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Ferramentas', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'FINDRISC', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Calcular FINDRISC', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Abrir calculadora oficial PREVENT (AHA)' }))
@@ -152,6 +152,8 @@ test('patient calculator tab includes FINDRISC and clearly separated external to
     eatingBehavior.getByText(privacyNotice, { exact: true }),
   ).toHaveCount(1)
   await expect(eatingBehavior.getByText(/sem rótulos ou julgamentos/)).toBeVisible()
+  await page.goto('/calculadoras')
+  await expect(page.getByRole('heading', { name: 'Ferramentas', exact: true })).toBeVisible()
 })
 
 test('home prioritizes waist and weekly record days over weight', async ({
@@ -203,7 +205,7 @@ test('FINDRISC date details do not duplicate month punctuation', async ({
     mood_score: null,
   })
   await ui.login()
-  await page.getByRole('link', { name: 'Cálculos', exact: true }).click()
+  await page.getByRole('link', { name: 'Ferramentas', exact: true }).click()
   const screening = page.getByRole('region', { name: 'Triagem no Endo +' })
   await expect(screening.getByText(/Preenchido pelo IMC do registro/)).toBeVisible()
   expect(await screening.innerText()).not.toContain('..')

@@ -707,3 +707,25 @@ test('mobile navigation fits a narrow screen and education links have real desti
     page.getByRole('link', { name: 'Acessar canal' }),
   ).toHaveAttribute('href', 'https://www.youtube.com/@WallaceMiranda')
 })
+
+
+test('FINDRISC rounds a calculated BMI to one decimal', async ({
+  page,
+  ui,
+}) => {
+  ui.data().entries.push({
+    id: 'findrisc-rounded-bmi-entry',
+    entry_date: localDate(),
+    weight_kg: 82,
+    waist_cm: 90,
+    height_cm: 170,
+    sleep_minutes: null,
+    activity_minutes: null,
+    water_liters: null,
+    mood_score: null,
+  })
+  await ui.login()
+  await page.getByRole('link', { name: 'Ferramentas', exact: true }).click()
+  const screening = page.getByRole('region', { name: 'Triagem no Endo +' })
+  await expect(screening.getByLabel('IMC (kg/m²)', { exact: true })).toHaveValue('28.4')
+})

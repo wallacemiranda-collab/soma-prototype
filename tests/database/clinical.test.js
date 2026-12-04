@@ -1303,6 +1303,12 @@ test(
               [f.patient, today],
             )
             await db.query(
+              `insert into public.metabolic_entries
+                (user_id, entry_date, weight_kg, waist_cm)
+              values ($1, $2::date - 40, 90, 110)`,
+              [f.nutritionist, today],
+            )
+            await db.query(
               `insert into public.patient_shares
                 (patient_id, doctor_id, granted_at, expires_at)
               values ($1, $2, now() - interval '2 days', now() - interval '1 day')`,
@@ -1341,7 +1347,7 @@ test(
               false,
             )
             const empty = rows.find((row) => row.patient_id === f.nutritionist)
-            assert.equal(empty.summary.lastRecordDaysAgo, null)
+            assert.equal(empty.summary.lastRecordDaysAgo, 40)
             assert.equal(empty.summary.recordsLast30Days, 0)
             assert.deepEqual(empty.summary.weight, {
               hasMeasurement: false,
@@ -1358,7 +1364,7 @@ test(
               )[0].count,
               2,
             )
-            assert.deepEqual(await summaryCall(f.stranger), [])
+            await denied(() => summaryCall(f.stranger))
             await as(f.patient, () =>
               rpc('endo_revoke_doctor_access', [f.doctor]),
             )

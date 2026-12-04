@@ -61,6 +61,11 @@ begin
   end if;
 
   if p_scope = 'summary' then
+    if not exists (
+      select 1 from public.doctor_profiles d where d.user_id = actor
+    ) then
+      raise insufficient_privilege using message = 'Professional profile required';
+    end if;
     insert into public.patient_access_logs
       (patient_id, doctor_id, professional_name, profession, council,
         registration, registration_state, access_request_id, scopes)
@@ -138,6 +143,11 @@ declare
 begin
   if actor is null then
     raise insufficient_privilege using message = 'Authentication required';
+  end if;
+  if not exists (
+    select 1 from public.doctor_profiles d where d.user_id = actor
+  ) then
+    raise insufficient_privilege using message = 'Professional profile required';
   end if;
 
   for patient_row in

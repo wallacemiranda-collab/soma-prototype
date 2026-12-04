@@ -34,6 +34,9 @@ function summarizeMeasure(entries, key, todayIndex) {
   const recent = history
     .filter((entry) => entry.day >= windowStart)
     .sort((a, b) => a.day - b.day)
+  if (!recent.length)
+    return { hasMeasurement: false, delta: null, baselineDate: null }
+
   const first = recent[0]
   const latest = recent.at(-1)
   if (!first || !latest || latest.day - first.day < MIN_COMPARISON_DAYS)

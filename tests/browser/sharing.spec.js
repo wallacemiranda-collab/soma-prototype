@@ -250,6 +250,7 @@ test('doctor personalizes the code, keeps existing patients and is found by the 
   await expect(
     page.getByRole('heading', { name: 'Ana teste', exact: true }),
   ).toBeVisible()
+  await page.getByRole('link', { name: 'Meus pacientes', exact: true }).click()
   await page.getByRole('button', { name: 'Sair da conta', exact: true }).click()
   await ui.login()
   await page.goto('/compartilhar')

@@ -216,6 +216,26 @@ test('summary distinguishes absent measures, one reading, and an empty history',
   assert.equal(empty.weight.hasMeasurement, false)
 })
 
+test('measurements older than 30 days are hidden from the professional summary', () => {
+  const summary = summarizeDoctorPatient(
+    [{ entry_date: '2026-10-20', weight_kg: 75, waist_cm: 90 }],
+    '2026-12-04',
+  )
+
+  assert.equal(summary.lastRecordDaysAgo, 45)
+  assert.equal(summary.recordsLast30Days, 0)
+  assert.deepEqual(summary.weight, {
+    hasMeasurement: false,
+    delta: null,
+    baselineDate: null,
+  })
+  assert.deepEqual(summary.waist, {
+    hasMeasurement: false,
+    delta: null,
+    baselineDate: null,
+  })
+})
+
 test('demo patient list contains summaries only on the isolated demo repository', async () => {
   const patients = await doctorDemoRepository.listPatients()
   assert.equal(patients[0].summary.recordsLast30Days, 5)

@@ -49,7 +49,9 @@ begin
   end if;
   if function_definition not like '%''summary''%'
     or function_definition not like '%patient_shares%'
-    or function_definition not like '%metabolic_entries%' then
+    or function_definition not like '%metabolic_entries%'
+    or function_definition not like '%doctor_profiles%'
+    or function_definition not like '%Professional profile required%' then
     raise exception 'Summary RPC is missing authorization, audit, or aggregate reads';
   end if;
 end;

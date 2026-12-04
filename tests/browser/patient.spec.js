@@ -211,6 +211,19 @@ test('FINDRISC date details do not duplicate month punctuation', async ({
   expect(await screening.innerText()).not.toContain('..')
 })
 
+test('FINDRISC leaves BMI empty when no weight is recorded', async ({
+  page,
+  ui,
+}) => {
+  await ui.login()
+  await page.getByRole('link', { name: 'Ferramentas', exact: true }).click()
+  const screening = page.getByRole('region', { name: 'Triagem no Endo +' })
+  await expect(screening.getByLabel('IMC (kg/m²)', { exact: true })).toHaveValue('')
+  await expect(
+    screening.getByText('Não há IMC calculável; informe seu valor atual.'),
+  ).toBeVisible()
+})
+
 test('daily measures save, survive reload and update the same row', async ({
   page,
   ui,

@@ -98,7 +98,12 @@ export function createSharingRepository(client) {
       return result(response)
     },
     async listPatients() {
-      return (await rpc('endo_my_patients')) ?? []
+      try {
+        return (await rpc('endo_my_patients_summary')) ?? []
+      } catch (error) {
+        if (!['PGRST202', '42883'].includes(error?.code)) throw error
+        return (await rpc('endo_my_patients')) ?? []
+      }
     },
     async loadAccessHistory(limit = 50, offset = 0) {
       const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200)

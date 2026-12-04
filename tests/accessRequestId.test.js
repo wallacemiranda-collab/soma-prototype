@@ -19,5 +19,6 @@ test('access scope labels are ready for the patient-facing history', () => {
     habits: 'hábitos',
     measurements: 'medidas e evolução',
     profile: 'perfil',
+    summary: 'resumo dos registros',
   })
 })

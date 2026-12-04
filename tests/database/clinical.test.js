@@ -1259,6 +1259,156 @@ test(
         )
         assert.match(results.at(-1).rows[0].result, /passed$/)
       })
+      await t.test(
+        'professional patient summaries are aggregate-only, authorized, and audited',
+        async () => {
+          const migration = await readFile(
+            new URL(
+              'supabase/20261204165801_phaseB_professional_patient_summary.sql',
+              root,
+            ),
+            'utf8',
+          )
+          await db.exec('begin;\n' + migration + '\ncommit;')
+          await db.exec('begin;\n' + migration + '\ncommit;')
+          const results = await db.exec(
+            await readFile(
+              new URL(
+                'supabase/verify-phaseB-professional-patient-summary.sql',
+                root,
+              ),
+              'utf8',
+            ),
+          )
+          assert.match(results.at(-1).rows[0].result, /passed$/)
+
+          await db.exec('begin')
+          try {
+            const f = await fixture()
+            const today = (await sql(
+              "select (now() at time zone 'America/Sao_Paulo')::date as today",
+            ))[0].today
+            await f.share()
+            await as(f.nutritionist, () =>
+              rpc('endo_grant_doctor_access', [f.doctor, 30]),
+            )
+            await db.query(
+              `insert into public.metabolic_entries
+                (user_id, entry_date, weight_kg, waist_cm)
+              values
+                ($1, $2::date - 9, 82, 101),
+                ($1, $2::date - 2, 80, 99),
+                ($1, $2::date - 40, 90, 110),
+                ($1, $2::date + 1, 1, 1)`,
+              [f.patient, today],
+            )
+            await db.query(
+              `insert into public.patient_shares
+                (patient_id, doctor_id, granted_at, expires_at)
+              values ($1, $2, now() - interval '2 days', now() - interval '1 day')`,
+              [f.stranger, f.doctor],
+            )
+            await db.query(
+              `insert into public.patient_shares
+                (patient_id, doctor_id, granted_at, revoked_at)
+              values ($1, $2, now() - interval '2 days', now() - interval '1 day')`,
+              [f.second, f.doctor],
+            )
+
+            const summaryCall = (id) =>
+              as(id, () =>
+                sql('select * from public.endo_my_patients_summary()'),
+              )
+            const rows = await summaryCall(f.doctor)
+            assert.deepEqual(
+              rows.map((row) => row.patient_id).sort(),
+              [f.patient, f.nutritionist].sort(),
+            )
+            const measured = rows.find((row) => row.patient_id === f.patient)
+            assert.equal(measured.summary.lastRecordDaysAgo, 2)
+            assert.equal(measured.summary.recordsLast30Days, 2)
+            assert.deepEqual(measured.summary.weight, {
+              hasMeasurement: true,
+              delta: -2,
+              baselineDate: (await sql(
+                'select ($1::date - 9)::text as date',
+                [today],
+              ))[0].date,
+            })
+            assert.equal(measured.summary.waist.delta, -2)
+            assert.equal(
+              JSON.stringify(measured.summary).includes('entry_date'),
+              false,
+            )
+            const empty = rows.find((row) => row.patient_id === f.nutritionist)
+            assert.equal(empty.summary.lastRecordDaysAgo, null)
+            assert.equal(empty.summary.recordsLast30Days, 0)
+            assert.deepEqual(empty.summary.weight, {
+              hasMeasurement: false,
+              delta: null,
+              baselineDate: null,
+            })
+            await summaryCall(f.doctor)
+            assert.equal(
+              (
+                await sql(
+                  "select count(*)::int as count from public.patient_access_logs where doctor_id=$1 and scopes=array['summary']::text[]",
+                  [f.doctor],
+                )
+              )[0].count,
+              2,
+            )
+            assert.deepEqual(await summaryCall(f.stranger), [])
+            await as(f.patient, () =>
+              rpc('endo_revoke_doctor_access', [f.doctor]),
+            )
+            const afterRevocation = await summaryCall(f.doctor)
+            assert.deepEqual(
+              afterRevocation.map((row) => row.patient_id),
+              [f.nutritionist],
+            )
+
+            const midnightOne = '2026-11-01 02:59:00+00'
+            const midnightTwo = '2026-11-01 03:01:00+00'
+            const sameLocalDay = '2026-11-01 03:02:00+00'
+            async function insertSummaryLog(accessedAt) {
+              await db.query(
+                `insert into public.patient_access_logs
+                  (patient_id, doctor_id, professional_name, profession, council,
+                    registration, registration_state, access_request_id, accessed_at, scopes)
+                select $1, d.user_id, d.professional_name, d.profession, d.council,
+                  d.crm, d.crm_state, gen_random_uuid(), $3::timestamptz, array['summary']::text[]
+                from public.doctor_profiles d where d.user_id=$2
+                on conflict (
+                  doctor_id, patient_id,
+                  ((accessed_at at time zone 'America/Sao_Paulo')::date)
+                ) where (scopes=array['summary']::text[]) do nothing`,
+                [f.nutritionist, f.second, accessedAt],
+              )
+            }
+            await insertSummaryLog(midnightOne)
+            await insertSummaryLog(midnightTwo)
+            await insertSummaryLog(sameLocalDay)
+            assert.equal(
+              (
+                await sql(
+                  "select count(*)::int as count from public.patient_access_logs where doctor_id=$1 and patient_id=$2 and scopes=array['summary']::text[]",
+                  [f.second, f.nutritionist],
+                )
+              )[0].count,
+              2,
+            )
+            const canInsertAccessLog = (
+              await sql(
+                "select has_table_privilege('authenticated', 'public.patient_access_logs', 'INSERT') as can_insert",
+              )
+            )[0].can_insert
+            assert.equal(canInsertAccessLog, false)
+          } finally {
+            await db.exec('rollback')
+          }
+        },
+      )
     } finally {
       await db.close()
     }

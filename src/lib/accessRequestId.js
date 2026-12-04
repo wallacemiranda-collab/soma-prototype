@@ -24,4 +24,5 @@ export const accessScopeLabels = {
   habits: 'hábitos',
   measurements: 'medidas e evolução',
   profile: 'perfil',
+  summary: 'resumo dos registros',
 }

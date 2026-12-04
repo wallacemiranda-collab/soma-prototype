@@ -42,8 +42,12 @@ function fixture(options = {}) {
                     { id: patientId, full_name: 'Patient' },
                   ])
                 : (options.pages?.[params.p_resource] ?? [])
-              : [],
-        error: options.error ?? null,
+              : name === 'endo_my_patients_summary'
+                ? (options.summaryRows ?? [])
+                : name === 'endo_my_patients'
+                  ? (options.patients ?? [])
+                  : [],
+        error: options.rpcErrors?.[name] ?? options.error ?? null,
       }
     },
     from(table) {
@@ -178,6 +182,44 @@ test('professional lookups and lists use the generic RPCs and still validate the
   const missing = fixture({ noSession: true })
   await assert.rejects(missing.repository.lookupDoctor('NUTRITESTE'))
   assert.deepEqual(missing.calls, [])
+})
+
+test('patient list uses summary RPC and only falls back when that function is missing', async () => {
+  const summaryRows = [
+    {
+      patient_id: patientId,
+      full_name: 'Patient',
+      summary: { recordsLast30Days: 1 },
+    },
+  ]
+  const available = fixture({ summaryRows })
+  assert.deepEqual(await available.repository.listPatients(), summaryRows)
+  assert.deepEqual(available.calls, [
+    { name: 'endo_my_patients_summary', params: undefined },
+  ])
+
+  for (const code of ['PGRST202', '42883']) {
+    const fallback = fixture({
+      rpcErrors: { endo_my_patients_summary: { code } },
+      patients: [{ patient_id: patientId, full_name: 'Patient' }],
+    })
+    assert.deepEqual(await fallback.repository.listPatients(), [
+      { patient_id: patientId, full_name: 'Patient' },
+    ])
+    assert.deepEqual(
+      fallback.calls.map(({ name }) => name),
+      ['endo_my_patients_summary', 'endo_my_patients'],
+    )
+  }
+
+  const failure = fixture({
+    rpcErrors: { endo_my_patients_summary: { code: '42501' } },
+  })
+  await assert.rejects(failure.repository.listPatients(), { code: '42501' })
+  assert.deepEqual(
+    failure.calls.map(({ name }) => name),
+    ['endo_my_patients_summary'],
+  )
 })
 
 test('patient access history is fetched through its read-only RPC with a bounded size', async () => {

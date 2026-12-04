@@ -68,7 +68,16 @@ test('doctor registers, patient authorizes, and the shared history is read-only'
   ).toBeVisible()
   await page.getByRole('link', { name: 'Perfil', exact: true }).click()
   await page.getByRole('button', { name: 'Sair da conta', exact: true }).click()
+  const requestsBeforeDoctorList = ui.requests.length
   await ui.login(2, 'doctor')
+  await expect(
+    page.getByRole('group', { name: 'Resumo dos registros de Ana teste' }),
+  ).toBeVisible()
+  expect(
+    ui.requests.slice(requestsBeforeDoctorList).some((request) =>
+      ['profiles', 'metabolic_entries', 'habit_logs'].includes(request.table),
+    ),
+  ).toBe(false)
   await page.getByRole('link', { name: 'Ver evolução' }).click()
   await expect(
     page.getByRole('heading', { name: 'Ana teste', exact: true }),
@@ -88,6 +97,22 @@ test('doctor registers, patient authorizes, and the shared history is read-only'
   await expect(
     page.getByText(ui.identities[0].email, { exact: true }),
   ).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sair da conta', exact: true }).click()
+  await ui.login()
+  await page.goto('/compartilhar')
+  await expect(
+    page.getByText(
+      'Viu o resumo dos seus registros na lista de pacientes',
+      { exact: true },
+    ),
+  ).toBeVisible()
+  expect(
+    ui.accessLogs.filter((log) => log.scopes.includes('summary')),
+  ).toHaveLength(1)
+  await page.getByRole('link', { name: 'Perfil', exact: true }).click()
+  await page.getByRole('button', { name: 'Sair da conta', exact: true }).click()
+  await ui.login(2, 'doctor')
+  await page.getByRole('link', { name: 'Ver evolução' }).click()
   await page.setViewportSize({ width: 320, height: 800 })
   expect(
     await page.evaluate(
@@ -105,6 +130,74 @@ test('doctor registers, patient authorizes, and the shared history is read-only'
   await expect(
     page.getByRole('heading', { name: 'Ana teste', exact: true }),
   ).toHaveCount(0)
+})
+
+test('patient list falls back only when the summary RPC is not installed', async ({
+  page,
+  ui,
+}) => {
+  const doctor = seedDoctor(ui)
+  const patientId = ui.identities[0].id
+  ui.shares.set(`${patientId}:${doctor.user_id}`, {
+    patient_id: patientId,
+    doctor_id: doctor.user_id,
+    granted_at: new Date().toISOString(),
+    expires_at: null,
+    revoked_at: null,
+  })
+  ui.setSummaryRpcAvailable(false)
+
+  await ui.login(2, 'doctor')
+  await expect(
+    page.getByRole('heading', { name: 'Ana teste', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('group', { name: 'Resumo dos registros de Ana teste' }),
+  ).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(ui.requests.map((request) => request.table)).toContain(
+    'endo_my_patients_summary',
+  )
+  expect(ui.requests.map((request) => request.table)).toContain(
+    'endo_my_patients',
+  )
+  expect(
+    ui.requests.some((request) =>
+      ['profiles', 'metabolic_entries', 'habit_logs'].includes(request.table),
+    ),
+  ).toBe(false)
+})
+
+test('patient-list summary does not hide non-missing RPC errors', async ({
+  page,
+  ui,
+}) => {
+  const doctor = seedDoctor(ui)
+  const patientId = ui.identities[0].id
+  ui.shares.set(`${patientId}:${doctor.user_id}`, {
+    patient_id: patientId,
+    doctor_id: doctor.user_id,
+    granted_at: new Date().toISOString(),
+    expires_at: null,
+    revoked_at: null,
+  })
+  // The development app mounts effects twice; fail both summary requests.
+  ui.failNext('endo_my_patients_summary', 'POST', 500)
+  ui.failNext('endo_my_patients_summary', 'POST', 500)
+
+  await ui.login(2, 'doctor')
+  await expect(
+    page.getByRole('heading', { name: 'Ana teste', exact: true }),
+  ).toHaveCount(0)
+  await expect(page.getByRole('alert')).toContainText(
+    'Não foi possível carregar seus pacientes',
+  )
+  expect(ui.requests.map((request) => request.table)).toContain(
+    'endo_my_patients_summary',
+  )
+  expect(ui.requests.map((request) => request.table)).not.toContain(
+    'endo_my_patients',
+  )
 })
 
 test('doctor personalizes the code, keeps existing patients and is found by the new code', async ({

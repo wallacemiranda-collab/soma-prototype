@@ -325,7 +325,7 @@ export default function DoctorDashboard() {
                   ? 'Paciente fictício'
                   : `Acesso: ${patient.expires_at ? sharingDeadline(patient.expires_at) : 'Até o paciente revogar'}`}
               </p>
-              {isDoctorDemo && (
+              {patient.summary && (
                 <DoctorPatientSummary
                   fullName={patient.full_name}
                   summary={patient.summary}

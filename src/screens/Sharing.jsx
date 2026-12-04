@@ -364,7 +364,9 @@ export default function Sharing() {
                   {professionalIdentity(access)}
                 </p>
                 <p className="mt-3 text-sm">
-                  Consultou {scopes.length ? scopes.join(', ') : 'seus dados'}
+                  {(access.scopes ?? []).includes('summary')
+                    ? 'Viu o resumo dos seus registros na lista de pacientes'
+                    : `Consultou ${scopes.length ? scopes.join(', ') : 'seus dados'}`}
                 </p>
                 <p className="mt-1 text-xs text-soma-600">{dateLabel}</p>
               </MetabolicCard>

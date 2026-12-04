@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test'
 import { testBackend } from '../../playwright.config.js'
+import { summarizeDoctorPatient } from '../../src/lib/doctorPatientSummary.js'
 
 const identities = [
   {
@@ -44,6 +45,7 @@ export const test = base.extend({
     const shares = new Map()
     const accessLogs = []
     const codeReservations = new Map()
+    let summaryRpcAvailable = true
     const allowed = (patientId) => {
       const share = shares.get(`${patientId}:${active.id}`)
       return Boolean(
@@ -106,6 +108,9 @@ export const test = base.extend({
       const reply = (json, status = 200) =>
         route.fulfill({ status, json, headers })
       const table = url.pathname.split('/').at(-1)
+      const payload = ['POST', 'PUT', 'PATCH'].includes(method)
+        ? request.postDataJSON()
+        : null
       if (method === 'GET' && blockedReads.has(table))
         return reply(
           { code: 'TEST_FAILURE', message: 'Synthetic read failure' },
@@ -116,14 +121,12 @@ export const test = base.extend({
       )
       if (failure !== -1) {
         const [fault] = failures.splice(failure, 1)
+        requests.push({ table, method, values: structuredClone(payload) })
         return reply(
           { code: 'TEST_FAILURE', message: 'Synthetic request failure' },
           fault.status,
         )
       }
-      const payload = ['POST', 'PUT', 'PATCH'].includes(method)
-        ? request.postDataJSON()
-        : null
       if (url.pathname === '/auth/v1/token') {
         if (payload?.email) {
           const found = identities.find(
@@ -191,6 +194,72 @@ export const test = base.extend({
                 full_name: accounts.get(share.patient_id).profile.full_name,
               })),
           )
+        if (table === 'endo_my_patients_summary') {
+          if (!summaryRpcAvailable)
+            return reply(
+              {
+                code: 'PGRST202',
+                message: 'Could not find the function endo_my_patients_summary',
+              },
+              404,
+            )
+          const doctor = accounts.get(active.id)?.doctorProfile
+          const now = new Date()
+          const businessDate = (value) => {
+            const parts = Object.fromEntries(
+              new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'America/Sao_Paulo',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+              })
+                .formatToParts(value)
+                .filter((part) => part.type !== 'literal')
+                .map((part) => [part.type, part.value]),
+            )
+            return `${parts.year}-${parts.month}-${parts.day}`
+          }
+          const brazilDate = businessDate(now)
+          return reply(
+            [...shares.values()]
+              .filter(
+                (share) =>
+                  share.doctor_id === active.id && allowed(share.patient_id),
+              )
+              .map((share) => {
+                const patient = accounts.get(share.patient_id)
+                if (doctor) {
+                  const hasTodayLog = accessLogs.some(
+                    (log) =>
+                      log.patient_id === share.patient_id &&
+                      log.doctor_id === active.id &&
+                      log.scopes.length === 1 &&
+                      log.scopes[0] === 'summary' &&
+                      businessDate(new Date(log.accessed_at)) === brazilDate,
+                  )
+                  if (!hasTodayLog)
+                    accessLogs.push({
+                      id: crypto.randomUUID(),
+                      patient_id: share.patient_id,
+                      doctor_id: active.id,
+                      professional_name: doctor.professional_name,
+                      profession: doctor.profession ?? 'Medicina',
+                      council: doctor.council ?? 'CRM',
+                      crm: doctor.crm,
+                      crm_state: doctor.crm_state,
+                      accessed_at: now.toISOString(),
+                      scopes: ['summary'],
+                      access_request_id: crypto.randomUUID(),
+                    })
+                }
+                return {
+                  ...share,
+                  full_name: patient.profile.full_name,
+                  summary: summarizeDoctorPatient(patient.entries, brazilDate),
+                }
+              }),
+          )
+        }
         if (table === 'endo_can_read_patient')
           return reply(allowed(payload.p_patient_id))
         if (table === 'endo_audited_patient_page') {
@@ -413,8 +482,12 @@ export const test = base.extend({
       requests,
       accounts,
       shares,
+      accessLogs,
       codeReservations,
       identities,
+      setSummaryRpcAvailable: (available) => {
+        summaryRpcAvailable = available
+      },
       session,
       data: () => accounts.get(active.id),
       blockReads: (table) => blockedReads.add(table),

@@ -46,6 +46,8 @@ test('doctor registers, patient authorizes, and the shared history is read-only'
   await ui.login()
   await ui.record()
   await page.getByLabel('Peso (kg)', { exact: true }).fill('82.4')
+  await page.getByLabel('Sono (horas)', { exact: true }).fill('7')
+  await page.getByLabel('Movimento (minutos)', { exact: true }).fill('30')
   await page.getByRole('button', { name: 'Salvar registro' }).click()
   await expect(page.getByRole('status')).toContainText('Registro salvo')
   await page.getByRole('link', { name: 'Evolução', exact: true }).click()
@@ -72,6 +74,14 @@ test('doctor registers, patient authorizes, and the shared history is read-only'
     page.getByRole('heading', { name: 'Ana teste', exact: true }),
   ).toBeVisible()
   await expect(page.getByText('82,4 kg', { exact: true }).first()).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Sono registrado', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Movimento registrado', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('7 h', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText(/\bsleep\b/i)).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Editar registro' })).toHaveCount(
     0,
   )

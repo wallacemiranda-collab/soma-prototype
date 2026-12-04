@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readDoctorDemoEnabled } from '../src/config/doctorDemo.js'
 import { createDoctorDemoStore, doctorDemoStorageKey } from '../src/lib/doctorDemoStore.js'
 import { getDoctorDemoPatients } from '../src/lib/doctorDemoData.js'
+import { formatSummaryDelta, summarizeDoctorPatient } from '../src/lib/doctorPatientSummary.js'
 import { doctorDemoRepository } from '../src/services/doctorDemoRepository.js'
 import { getBuildEnvironment } from '../scripts/build.js'
 
@@ -18,7 +19,7 @@ test('professional demo requires both explicit preview flags', () => {
   )
 })
 
-test('only the dedicated Vercel preview branch gets demo settings and no backend', () => {
+test('only dedicated professional demo preview branches get demo settings and no backend', () => {
   const source = {
     VERCEL: '1',
     VERCEL_ENV: 'preview',
@@ -29,14 +30,22 @@ test('only the dedicated Vercel preview branch gets demo settings and no backend
     VITE_CALCULATORS_ENABLED: 'false',
     VITE_CLINICAL_INTEGRATION_ENABLED: 'true',
   }
-  const preview = getBuildEnvironment(source)
-  assert.equal(preview.isDoctorDemoPreview, true)
-  assert.equal(preview.env.VITE_DOCTOR_DEMO_ENABLED, 'true')
-  assert.equal(preview.env.VITE_DOCTOR_DEMO_PREVIEW, 'true')
-  assert.equal(preview.env.VITE_SUPABASE_URL, '')
-  assert.equal(preview.env.VITE_SUPABASE_ANON_KEY, '')
-  assert.equal(preview.env.VITE_CALCULATORS_ENABLED, 'true')
-  assert.equal(preview.env.VITE_CLINICAL_INTEGRATION_ENABLED, 'false')
+  for (const branch of [
+    'codex/doctor-demo-preview',
+    'codex/resumo-profissional-demo',
+  ]) {
+    const preview = getBuildEnvironment({
+      ...source,
+      VERCEL_GIT_COMMIT_REF: branch,
+    })
+    assert.equal(preview.isDoctorDemoPreview, true)
+    assert.equal(preview.env.VITE_DOCTOR_DEMO_ENABLED, 'true')
+    assert.equal(preview.env.VITE_DOCTOR_DEMO_PREVIEW, 'true')
+    assert.equal(preview.env.VITE_SUPABASE_URL, '')
+    assert.equal(preview.env.VITE_SUPABASE_ANON_KEY, '')
+    assert.equal(preview.env.VITE_CALCULATORS_ENABLED, 'true')
+    assert.equal(preview.env.VITE_CLINICAL_INTEGRATION_ENABLED, 'false')
+  }
   assert.equal(source.VITE_SUPABASE_URL, 'https://production.example.invalid')
   assert.throws(
     () =>
@@ -125,4 +134,94 @@ test('fictional patients have distinct, realistic-looking activity histories', a
   assert.ok(carla.entries.every((entry) => entry.weight_kg === null && entry.waist_cm === null))
   assert.ok(carla.entries.every((entry) => entry.sleep_minutes > 0 && entry.activity_minutes > 0))
   assert.ok(carla.habitLogs.length > 0)
+})
+
+test('professional demo summary uses a rolling 30-day calendar window', () => {
+  const summary = summarizeDoctorPatient(
+    [
+      { entry_date: '2026-10-05', weight_kg: 90, waist_cm: 110 },
+      { entry_date: '2026-11-04', weight_kg: 85, waist_cm: 105 },
+      { entry_date: '2026-11-05', weight_kg: 84, waist_cm: 104 },
+      { entry_date: '2026-11-27', weight_kg: 83, waist_cm: null },
+      { entry_date: '2026-12-04', weight_kg: 82.5, waist_cm: 102 },
+      { entry_date: '2026-12-05', weight_kg: 80, waist_cm: 100 },
+    ],
+    '2026-12-04',
+  )
+
+  assert.equal(summary.lastRecordDaysAgo, 0)
+  assert.equal(summary.recordsLast30Days, 3)
+  assert.equal(summary.weight.delta, -1.5)
+  assert.equal(summary.weight.baselineDate, '2026-11-05')
+  assert.equal(summary.waist.delta, -2)
+  assert.equal(summary.waist.baselineDate, '2026-11-05')
+})
+
+test('summary requires two measures at least seven days apart', () => {
+  const sixDays = summarizeDoctorPatient(
+    [
+      { entry_date: '2026-11-28', weight_kg: 70 },
+      { entry_date: '2026-12-04', weight_kg: 69 },
+    ],
+    '2026-12-04',
+  )
+  const sevenDays = summarizeDoctorPatient(
+    [
+      { entry_date: '2026-11-27', weight_kg: 70 },
+      { entry_date: '2026-12-04', weight_kg: 69 },
+    ],
+    '2026-12-04',
+  )
+
+  assert.equal(sixDays.weight.hasMeasurement, true)
+  assert.equal(sixDays.weight.delta, null)
+  assert.equal(sevenDays.weight.delta, -1)
+  assert.equal(sevenDays.weight.baselineDate, '2026-11-27')
+  assert.equal(formatSummaryDelta(-1), '−1,0')
+  assert.equal(formatSummaryDelta(1), '+1,0')
+  assert.equal(formatSummaryDelta(-0.04), '0,0')
+  assert.equal(formatSummaryDelta(0.04), '0,0')
+  assert.equal(formatSummaryDelta(-1.25), '−1,3')
+  assert.equal(formatSummaryDelta(0), '0,0')
+})
+
+test('summary recalculates its 30-day window as the reference date advances', () => {
+  const entries = [
+    { entry_date: '2026-11-05', weight_kg: 80 },
+    { entry_date: '2026-12-04', weight_kg: 78 },
+  ]
+  const today = summarizeDoctorPatient(entries, '2026-12-04')
+  const tomorrow = summarizeDoctorPatient(entries, '2026-12-05')
+
+  assert.equal(today.recordsLast30Days, 2)
+  assert.equal(today.weight.delta, -2)
+  assert.equal(tomorrow.lastRecordDaysAgo, 1)
+  assert.equal(tomorrow.recordsLast30Days, 1)
+  assert.equal(tomorrow.weight.delta, null)
+})
+
+test('summary distinguishes absent measures, one reading, and an empty history', () => {
+  const oneReading = summarizeDoctorPatient(
+    [{ entry_date: '2026-12-04', weight_kg: 75, waist_cm: null }],
+    '2026-12-04',
+  )
+  const empty = summarizeDoctorPatient([], '2026-12-04')
+
+  assert.equal(oneReading.recordsLast30Days, 1)
+  assert.equal(oneReading.weight.hasMeasurement, true)
+  assert.equal(oneReading.weight.delta, null)
+  assert.equal(oneReading.waist.hasMeasurement, false)
+  assert.equal(empty.lastRecordDaysAgo, null)
+  assert.equal(empty.recordsLast30Days, 0)
+  assert.equal(empty.weight.hasMeasurement, false)
+})
+
+test('demo patient list contains summaries only on the isolated demo repository', async () => {
+  const patients = await doctorDemoRepository.listPatients()
+  assert.equal(patients[0].summary.recordsLast30Days, 5)
+  assert.equal(patients[1].summary.recordsLast30Days, 2)
+  assert.equal(patients[1].summary.lastRecordDaysAgo, 9)
+  assert.equal(patients[2].summary.recordsLast30Days, 5)
+  assert.equal(patients[2].summary.weight.hasMeasurement, false)
+  assert.equal(patients[2].summary.waist.hasMeasurement, false)
 })

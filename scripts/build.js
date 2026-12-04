@@ -5,6 +5,10 @@ import { pathToFileURL } from 'node:url'
 
 const phase3Branch = 'codex/fase3-previa'
 const doctorDemoBranch = 'codex/doctor-demo-preview'
+const doctorDemoBranches = new Set([
+  doctorDemoBranch,
+  'codex/resumo-profissional-demo',
+])
 const calculatorPreviewBranches = new Set([
   'codex/fase8-privacidade',
   'codex/publicar-calculadoras',
@@ -83,7 +87,7 @@ export function getBuildEnvironment(environment = process.env) {
   const isPhase3Preview =
     isVercelPreview && env.VERCEL_GIT_COMMIT_REF === phase3Branch
   const isDoctorDemoPreview =
-    isVercelPreview && env.VERCEL_GIT_COMMIT_REF === doctorDemoBranch
+    isVercelPreview && doctorDemoBranches.has(env.VERCEL_GIT_COMMIT_REF)
   const isCalculatorPreview =
     isVercelPreview && calculatorPreviewBranches.has(env.VERCEL_GIT_COMMIT_REF)
   const isCalculatorProduction = isVercelProduction

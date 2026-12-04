@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { states, sharingDeadline, professionalIdentity } from '../lib/sharing'
 import { sharingRepository } from '../services/sharingService'
 import { doctorDemoRepository } from '../services/doctorDemoRepository.js'
+import DoctorPatientSummary from '../components/DoctorPatientSummary.jsx'
 
 export default function DoctorDashboard() {
   const { profile, setProfile } = useDoctor()
@@ -324,6 +325,12 @@ export default function DoctorDashboard() {
                   ? 'Paciente fictício'
                   : `Acesso: ${patient.expires_at ? sharingDeadline(patient.expires_at) : 'Até o paciente revogar'}`}
               </p>
+              {isDoctorDemo && (
+                <DoctorPatientSummary
+                  fullName={patient.full_name}
+                  summary={patient.summary}
+                />
+              )}
               <Link
                 to={`/profissional/pacientes/${patient.patient_id}`}
                 className="mt-4 inline-block rounded-xl bg-soma-100 px-4 py-3 text-sm font-semibold text-soma-800"

@@ -24,6 +24,36 @@ test('professional demo shows synthetic patients and keeps every request local',
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(page.getByLabel('Meu código profissional')).toHaveCount(0)
 
+  const anaSummary = page.getByRole('group', {
+    name: 'Resumo dos registros de Ana Exemplo',
+  })
+  await expect(anaSummary).toContainText('Último registro: hoje')
+  await expect(anaSummary).toContainText('5 registros nos últimos 30 dias')
+  await expect(anaSummary).toContainText(/Peso: −1,0 kg desde \d{2}\/\d{2}/)
+  await expect(anaSummary).toContainText(/Cintura: −1,6 cm desde \d{2}\/\d{2}/)
+
+  const brunoSummary = page.getByRole('group', {
+    name: 'Resumo dos registros de Bruno Exemplo',
+  })
+  await expect(brunoSummary).toContainText('Último registro: há 9 dias')
+  await expect(brunoSummary).toContainText('2 registros nos últimos 30 dias')
+  await expect(brunoSummary).toContainText(/Peso: −0,1 kg desde \d{2}\/\d{2}/)
+  await expect(brunoSummary).toContainText(/Cintura: −0,3 cm desde \d{2}\/\d{2}/)
+
+  const carlaSummary = page.getByRole('group', {
+    name: 'Resumo dos registros de Carla Exemplo',
+  })
+  await expect(carlaSummary).toContainText('5 registros nos últimos 30 dias')
+  await expect(carlaSummary.getByText(/^Peso:/)).toHaveCount(0)
+  await expect(carlaSummary.getByText(/^Cintura:/)).toHaveCount(0)
+
+  const search = page.getByLabel('Buscar nos meus pacientes')
+  await search.fill('Paciente inexistente')
+  await expect(page.getByText('Nenhum paciente corresponde à busca.')).toBeVisible()
+  await expect(page.getByRole('group', { name: /Resumo dos registros de/ })).toHaveCount(0)
+  await search.clear()
+  await expect(anaSummary).toBeVisible()
+
   await page.getByRole('link', { name: 'Ver evolução' }).nth(2).click()
   await expect(page.getByRole('heading', { name: 'Carla Exemplo' })).toBeVisible()
   await expect(page.getByText('Não definida', { exact: true })).toBeVisible()

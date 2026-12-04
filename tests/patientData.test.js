@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   dateBefore,
+  formatDayCount,
   formatSleepDuration,
   habitsForDate,
   localDate,
@@ -43,6 +44,11 @@ test('sleep duration is shown as hours and absent or zero sleep is not a duratio
   assert.equal(formatSleepDuration(35), '35 min')
   for (const value of [null, undefined, 0, -1, Infinity, 'invalid'])
     assert.equal(formatSleepDuration(value), 'Sem registro')
+})
+
+test('day counts use singular and plural labels', () => {
+  assert.equal(formatDayCount(1), '1 dia')
+  assert.equal(formatDayCount(3), '3 dias')
 })
 
 test('invalid, fractional and injected fields cannot become patient records', () => {

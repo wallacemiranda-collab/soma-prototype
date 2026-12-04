@@ -174,6 +174,10 @@ export function formatNumber(value, suffix = '') {
     : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(value)}${suffix}`
 }
 
+export function formatDayCount(value) {
+  return `${value} ${value === 1 ? 'dia' : 'dias'}`
+}
+
 export function formatSleepDuration(minutes) {
   const value = Number(minutes)
   if (!Number.isFinite(value) || value <= 0) return 'Sem registro'

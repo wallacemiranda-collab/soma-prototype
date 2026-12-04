@@ -1,4 +1,4 @@
-import ExternalToolCard from './ExternalToolCard'
+import ExternalToolCard, { externalPrivacyNotice } from './ExternalToolCard'
 
 const prevent = {
   title: 'PREVENT (American Heart Association)',
@@ -32,6 +32,9 @@ export default function ExternalClinicalTools({ audience }) {
           {isPatient
             ? 'Estas ferramentas pertencem a outras organizações. Converse com seu profissional sobre a interpretação.'
             : 'Acesse os sites oficiais e confira as limitações e instruções de cada ferramenta.'}
+        </p>
+        <p className="text-xs leading-5 text-soma-600">
+          {externalPrivacyNotice}
         </p>
       </div>
 

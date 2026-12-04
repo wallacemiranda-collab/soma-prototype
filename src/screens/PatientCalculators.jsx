@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Card, Feedback } from '../components/ui'
 import { calculatorsEnabled } from '../config/calculators.js'
 import { useAuth } from '../contexts/AuthContext'
 import { usePatient } from '../contexts/PatientContext'
-import ExternalToolCard from '../components/ExternalToolCard'
+import ExternalToolCard, { externalPrivacyNotice } from '../components/ExternalToolCard'
 import ExternalClinicalTools from '../components/ExternalClinicalTools'
 import PatientFindrisc from '../components/PatientFindrisc'
-import EatingBehaviorReflection from '../components/EatingBehaviorReflection'
 import { calculatorRepository } from '../services/calculatorService.js'
 
 function scoreLabel(value) {
@@ -110,14 +110,15 @@ export default function PatientCalculators() {
         <h2 id="external-tools-title" className="text-lg font-semibold text-soma-900">
           Questionários em sites externos
         </h2>
-        <ExternalToolCard
-          title="Fenótipos do comportamento alimentar (EFCA)"
-          description="A EFCA é uma escala externa. O site pode solicitar um código de acesso; o Endo + não reproduz as perguntas nem calcula o resultado."
-          href="https://comportamientoalimentario.com/"
-          linkLabel="Acessar plataforma externa da EFCA"
-        />
-
-        <EatingBehaviorReflection />
+        <p className="text-xs leading-5 text-soma-600">
+          {externalPrivacyNotice}
+        </p>
+        <Link
+          to="/educacao"
+          className="block rounded-xl bg-white p-4 text-sm font-semibold text-soma-800 underline"
+        >
+          Comportamento alimentar: ver em Educação
+        </Link>
 
         <ExternalToolCard
           title="STOP-Bang"
@@ -133,9 +134,6 @@ export default function PatientCalculators() {
           linkLabel="Acessar o site oficial da Epworth"
         />
 
-        <p className="px-1 text-xs leading-5 text-soma-600">
-          Estes links abrem outros sites. O Endo + não recebe as respostas preenchidas neles.
-        </p>
       </section>
 
       {calculatorsEnabled && (

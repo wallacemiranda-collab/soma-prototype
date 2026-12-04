@@ -337,7 +337,7 @@ export default function DoctorCalculator() {
             Faixas de triagem para MASLD: abaixo de {scoreLabel(preview.low_cutoff)}, intermediária até 2,67 e acima de 2,67. A partir de 65 anos, o primeiro corte é 2,00. Abaixo de 35 anos, a faixa não é classificada.
           </p>
           <p className="mt-3 text-xs leading-5 text-soma-600">
-            Este resultado é uma triagem e não substitui avaliação médica. Converse com seu médico.
+            Resultado de triagem; interpretar no contexto clínico.
           </p>
           {!isDoctorDemo && <PrimaryButton
             type="button"

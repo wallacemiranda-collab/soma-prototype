@@ -3,6 +3,8 @@ import {
   getDoctorDemoPatient,
   getDoctorDemoPatients,
 } from '../lib/doctorDemoData.js'
+import { localDate } from '../lib/patientData.js'
+import { summarizeDoctorPatient } from '../lib/doctorPatientSummary.js'
 
 function unavailableWrite() {
   throw new Error('Indisponível na demonstração profissional.')
@@ -13,7 +15,14 @@ export const doctorDemoRepository = {
     return { ...doctorDemoProfessional }
   },
   async listPatients() {
-    return getDoctorDemoPatients()
+    const today = localDate()
+    return getDoctorDemoPatients().map((patient) => {
+      const data = getDoctorDemoPatient(patient.patient_id)
+      return {
+        ...patient,
+        summary: summarizeDoctorPatient(data?.entries, today),
+      }
+    })
   },
   async canRead(patientId) {
     return Boolean(getDoctorDemoPatient(patientId))

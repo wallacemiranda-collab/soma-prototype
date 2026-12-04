@@ -42,6 +42,7 @@ export const test = base.extend({
     const failures = []
     const blockedReads = new Set()
     const shares = new Map()
+    const accessLogs = []
     const codeReservations = new Map()
     const allowed = (patientId) => {
       const share = shares.get(`${patientId}:${active.id}`)
@@ -192,6 +193,99 @@ export const test = base.extend({
           )
         if (table === 'endo_can_read_patient')
           return reply(allowed(payload.p_patient_id))
+        if (table === 'endo_audited_patient_page') {
+          const patientId = payload.p_patient_id
+          const patient = accounts.get(patientId)
+          const doctor = accounts.get(active.id)?.doctorProfile
+          if (!patient || !allowed(patientId))
+            return reply({ message: 'Patient authorization required' }, 403)
+
+          const pages = {
+            entries: patient.entries
+              .slice()
+              .sort(
+                (a, b) =>
+                  b.entry_date.localeCompare(a.entry_date) ||
+                  b.id.localeCompare(a.id),
+              ),
+            habits: patient.logs
+              .slice()
+              .sort(
+                (a, b) =>
+                  b.logged_at.localeCompare(a.logged_at) ||
+                  b.id.localeCompare(a.id),
+              ),
+          }
+          let rows
+          if (payload.p_resource === 'profile') {
+            const { email, ...profile } = patient.profile
+            rows = [profile]
+          } else if (payload.p_resource in pages) {
+            rows = pages[payload.p_resource]
+          } else {
+            return reply({ message: 'Unknown patient data resource' }, 400)
+          }
+
+          if (doctor) {
+            const scope = {
+              profile: 'profile',
+              entries: 'measurements',
+              habits: 'habits',
+            }[payload.p_resource]
+            const existing = accessLogs.find(
+              (log) =>
+                log.patient_id === patientId &&
+                log.doctor_id === active.id &&
+                log.access_request_id === payload.p_access_request_id &&
+                Date.now() - Date.parse(log.accessed_at) < 5 * 60 * 1000,
+            )
+            if (existing) {
+              existing.scopes = [...new Set([...existing.scopes, scope])].sort()
+            } else {
+              accessLogs.push({
+                id: crypto.randomUUID(),
+                patient_id: patientId,
+                doctor_id: active.id,
+                professional_name: doctor.professional_name,
+                profession: doctor.profession ?? 'Medicina',
+                council: doctor.council ?? 'CRM',
+                crm: doctor.crm,
+                crm_state: doctor.crm_state,
+                accessed_at: new Date().toISOString(),
+                scopes: [scope],
+                access_request_id: payload.p_access_request_id,
+              })
+            }
+          }
+
+          const offset = Math.max(Number(payload.p_offset) || 0, 0)
+          const limit = Math.min(
+            Math.max(Number(payload.p_limit) || 500, 1),
+            500,
+          )
+          return reply(rows.slice(offset, offset + limit))
+        }
+        if (table === 'endo_patient_access_history') {
+          const offset = Math.max(Number(payload.p_offset) || 0, 0)
+          const limit = Math.min(
+            Math.max(Number(payload.p_limit) || 50, 1),
+            200,
+          )
+          const rows = accessLogs
+            .filter((log) => log.patient_id === active.id)
+            .slice()
+            .sort(
+              (a, b) =>
+                b.accessed_at.localeCompare(a.accessed_at) ||
+                b.id.localeCompare(a.id),
+            )
+            .slice(offset, offset + limit)
+            .map(
+              ({ patient_id, doctor_id, access_request_id, ...entry }) => entry,
+            )
+          return reply(rows)
+        }
+        if (table === 'endo_patient_calculator_results') return reply([])
         if (table === 'endo_shared_profile') {
           if (!allowed(payload.p_patient_id))
             return reply({ message: 'Patient authorization required' }, 403)

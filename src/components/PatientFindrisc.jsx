@@ -22,7 +22,7 @@ export default function PatientFindrisc({
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [hasDiabetes, setHasDiabetes] = useState('')
-  const { weightEntry, waistEntry, bmi } = latestAnthropometry(entries)
+  const { weightEntry, waistEntry, bmi: rawBmi } = latestAnthropometry(entries); const bmi = rawBmi === null ? null : Number(rawBmi.toFixed(1))
   const ageFromProfile = ageAtDate(profile?.birth_date, localDate())
   const profileWaistReference = ['female', 'male'].includes(profile?.sex)
     ? profile.sex

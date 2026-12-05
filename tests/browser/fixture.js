@@ -41,6 +41,7 @@ export const test = base.extend({
     const requests = []
     const errors = []
     const failures = []
+    const authFailures = []
     const blockedReads = new Set()
     const shares = new Map()
     const accessLogs = []
@@ -108,6 +109,13 @@ export const test = base.extend({
       const reply = (json, status = 200) =>
         route.fulfill({ status, json, headers })
       const table = url.pathname.split('/').at(-1)
+      const authFailure = authFailures.findIndex(
+        (item) => item.path === url.pathname,
+      )
+      if (authFailure !== -1) {
+        const [fault] = authFailures.splice(authFailure, 1)
+        return reply(fault.body, fault.status)
+      }
       const payload = ['POST', 'PUT', 'PATCH'].includes(method)
         ? request.postDataJSON()
         : null
@@ -494,6 +502,14 @@ export const test = base.extend({
       allowReads: (table) => blockedReads.delete(table),
       failNext: (table, method = 'POST', status = 500) =>
         failures.push({ table, method, status }),
+      failNextAuth: (
+        path,
+        status = 422,
+        body = {
+          code: 'weak_password',
+          message: 'Password should meet the configured requirements.',
+        },
+      ) => authFailures.push({ path, status, body }),
       async login(index = 0, mode = 'patient') {
         await page.goto(
           `/login?acesso=${mode === 'doctor' ? 'medico' : 'paciente'}`,

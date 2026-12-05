@@ -3,6 +3,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import BrandMark from '../components/BrandMark'
 import { Feedback, FormField, PrimaryButton } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
+import {
+  isPasswordPolicyError,
+  meetsPasswordRequirements,
+  PASSWORD_REQUIREMENTS_MESSAGE,
+} from '../lib/passwordRequirements'
 import { updatePassword } from '../services/authService'
 
 export default function ResetPassword() {
@@ -19,6 +24,10 @@ export default function ResetPassword() {
       setError('As senhas precisam ser iguais.')
       return
     }
+    if (!meetsPasswordRequirements(password)) {
+      setError(PASSWORD_REQUIREMENTS_MESSAGE)
+      return
+    }
     setPending(true)
     setError('')
     try {
@@ -27,9 +36,11 @@ export default function ResetPassword() {
       navigate(accessMode === 'doctor' ? '/profissional' : '/home', {
         replace: true,
       })
-    } catch {
+    } catch (updateError) {
       setError(
-        'Não foi possível alterar a senha. Solicite um novo link e tente novamente.',
+        isPasswordPolicyError(updateError)
+          ? PASSWORD_REQUIREMENTS_MESSAGE
+          : 'Não foi possível alterar a senha. Solicite um novo link e tente novamente.',
       )
     } finally {
       setPending(false)
@@ -59,17 +70,18 @@ export default function ResetPassword() {
             label="Nova senha"
             type="password"
             autoComplete="new-password"
-            minLength={8}
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             disabled={pending}
           />
+          <p className="-mt-2 text-xs text-soma-600">
+            {PASSWORD_REQUIREMENTS_MESSAGE}
+          </p>
           <FormField
             label="Confirme a senha"
             type="password"
             autoComplete="new-password"
-            minLength={8}
             required
             value={confirmation}
             onChange={(event) => setConfirmation(event.target.value)}

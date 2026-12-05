@@ -702,6 +702,49 @@ test('signup waits for email confirmation and invalid recovery links fail closed
   expect(ui.requests).toEqual([])
 })
 
+test('signup shows the password requirements and translates Auth weak-password errors', async ({
+  page,
+  ui,
+}) => {
+  const hint =
+    'Pelo menos 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo (por exemplo: ! @ # $).'
+
+  await page.goto('/login?modo=cadastro')
+  await expect(page.locator('form').getByText(hint)).toBeVisible()
+  await page
+    .getByLabel('Nome completo', { exact: true })
+    .fill('Cadastro sintético')
+  await page
+    .getByLabel('E-mail', { exact: true })
+    .fill('signup@example.invalid')
+  await page.getByLabel('Senha', { exact: true }).fill('Password123')
+  await page.getByRole('button', { name: 'Criar conta', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText(hint)
+
+  ui.failNextAuth('/auth/v1/signup')
+  await page
+    .getByLabel('Senha', { exact: true })
+    .fill('Synthetic-password-123!')
+  await page.getByRole('button', { name: 'Criar conta', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText(hint)
+})
+
+test('existing sign-in is not blocked locally and explains a server weak-password response', async ({
+  page,
+  ui,
+}) => {
+  const hint =
+    'Pelo menos 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo (por exemplo: ! @ # $).'
+
+  await page.goto('/login')
+  await page.getByLabel('E-mail', { exact: true }).fill('ana@example.invalid')
+  await page.getByLabel('Senha', { exact: true }).fill('legacyPassword1')
+  ui.failNextAuth('/auth/v1/token')
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText(hint)
+  await expect(page.getByRole('alert')).toContainText('Esqueci minha senha')
+})
+
 test('password recovery requires matching passwords before sending an update', async ({
   page,
   ui,
@@ -732,6 +775,38 @@ test('password recovery requires matching passwords before sending an update', a
   await expect(
     page.getByRole('heading', { name: 'Ana!', exact: true }),
   ).toBeVisible()
+})
+
+test('password recovery explains weak passwords instead of requesting another link', async ({
+  page,
+  ui,
+}) => {
+  const hint =
+    'Pelo menos 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo (por exemplo: ! @ # $).'
+
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Esqueci minha senha' }).click()
+  await page.getByLabel('E-mail', { exact: true }).fill('ana@example.invalid')
+  await page.getByRole('button', { name: 'Enviar link' }).click()
+  const session = ui.session()
+  await page.goto(
+    `/redefinir-senha#access_token=${session.access_token}&refresh_token=${session.refresh_token}&expires_in=3600&token_type=bearer&type=recovery`,
+  )
+  await expect(page.locator('form').getByText(hint)).toBeVisible()
+  await page.getByLabel('Nova senha', { exact: true }).fill('Password123')
+  await page.getByLabel('Confirme a senha', { exact: true }).fill('Password123')
+  await page.getByRole('button', { name: 'Salvar senha' }).click()
+  await expect(page.getByRole('alert')).toHaveText(hint)
+
+  ui.failNextAuth('/auth/v1/user')
+  await page
+    .getByLabel('Nova senha', { exact: true })
+    .fill('Synthetic-password-123!')
+  await page
+    .getByLabel('Confirme a senha', { exact: true })
+    .fill('Synthetic-password-123!')
+  await page.getByRole('button', { name: 'Salvar senha' }).click()
+  await expect(page.getByRole('alert')).toHaveText(hint)
 })
 
 test('mobile navigation fits a narrow screen and education links have real destinations', async ({

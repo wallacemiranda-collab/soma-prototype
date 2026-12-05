@@ -8,6 +8,11 @@ import {
   isGoogleAuthEnabled,
   isSupabaseConfigured,
 } from '../lib/supabaseClient'
+import {
+  isPasswordPolicyError,
+  meetsPasswordRequirements,
+  PASSWORD_REQUIREMENTS_MESSAGE,
+} from '../lib/passwordRequirements'
 import { requestPasswordReset } from '../services/authService'
 import { homologationEnabled } from '../config/homologation'
 import { phase3Preview } from '../config/phase3Preview'
@@ -92,6 +97,10 @@ export default function Login() {
     if (pending || !isSupabaseConfigured) return
     setError('')
     setMessage('')
+    if (mode === 'signup' && !meetsPasswordRequirements(password)) {
+      setError(PASSWORD_REQUIREMENTS_MESSAGE)
+      return
+    }
     setPending(true)
     setAccessMode(selectedMode)
     try {
@@ -116,8 +125,14 @@ export default function Login() {
         return
       }
       navigate(destination, { replace: true })
-    } catch {
-      setError('Não foi possível concluir. Confira os dados e tente novamente.')
+    } catch (submitError) {
+      setError(
+        isPasswordPolicyError(submitError)
+          ? mode === 'signin'
+            ? `${PASSWORD_REQUIREMENTS_MESSAGE} Se esta é uma conta existente, use "Esqueci minha senha" para atualizá-la.`
+            : PASSWORD_REQUIREMENTS_MESSAGE
+          : 'Não foi possível concluir. Confira os dados e tente novamente.',
+      )
     } finally {
       setPending(false)
     }
@@ -234,7 +249,6 @@ export default function Login() {
                 autoComplete={
                   mode === 'signup' ? 'new-password' : 'current-password'
                 }
-                minLength={mode === 'signup' ? 8 : undefined}
                 required
                 disabled={pending || !isSupabaseConfigured}
               />
@@ -249,7 +263,7 @@ export default function Login() {
               </button>
               {mode === 'signup' && (
                 <p className="mt-2 text-xs text-soma-600">
-                  Use pelo menos 8 caracteres.
+                  {PASSWORD_REQUIREMENTS_MESSAGE}
                 </p>
               )}
             </div>

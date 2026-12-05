@@ -13,6 +13,7 @@ import {
   validatePersonalDetails,
   validateProfile,
   weeklyHabitProgress,
+  weeklyPatientSummary,
 } from '../src/lib/patientData.js'
 import { readBackendConfig } from '../src/lib/backendConfig.js'
 
@@ -122,6 +123,86 @@ test('removing automatic measurements preserves explicit manual habit choices', 
   assert.deepEqual(logs, [
     { logged_at: today, habit_key: 'movement', value: 1 },
   ])
+})
+
+test('weekly patient summary separates recorded values from personal goals', () => {
+  const now = new Date(2026, 11, 4, 12)
+  const entries = [
+    { entry_date: '2026-12-04', sleep_minutes: 360, activity_minutes: 30 },
+    { entry_date: '2026-12-03', sleep_minutes: 420, activity_minutes: 60 },
+    { entry_date: '2026-12-02', sleep_minutes: 0, activity_minutes: 0 },
+    { entry_date: '2026-11-27', sleep_minutes: 600, activity_minutes: 120 },
+  ]
+  const summary = weeklyPatientSummary(
+    entries,
+    [{ logged_at: '2026-12-04', habit_key: 'wellbeing', value: 1 }],
+    { sleep_goal_hours: 7, weekly_exercise_goal: 150 },
+    now,
+  )
+
+  assert.equal(summary.daysWithEntries, 3)
+  assert.equal(summary.habitMarkedDays, 2)
+  assert.deepEqual(summary.sleep, {
+    daysRecorded: 2,
+    goalHours: 7,
+    daysWithinGoal: 1,
+  })
+  assert.deepEqual(summary.movement, {
+    daysRecorded: 3,
+    minutesRecorded: 90,
+    goalMinutes: 150,
+    status: 'incomplete',
+  })
+})
+
+test('weekly patient summary does not treat zero as a sleep duration', () => {
+  const summary = weeklyPatientSummary(
+    [{ entry_date: '2026-12-04', sleep_minutes: 0 }],
+    [],
+    { sleep_goal_hours: 7 },
+    new Date(2026, 11, 4, 12),
+  )
+
+  assert.deepEqual(summary.sleep, {
+    daysRecorded: 0,
+    goalHours: 7,
+    daysWithinGoal: 0,
+  })
+})
+
+test('weekly movement goal is met from recorded minutes without filling missing days with zero', () => {
+  const now = new Date(2026, 11, 4, 12)
+  const summary = weeklyPatientSummary(
+    [
+      { entry_date: '2026-12-04', activity_minutes: 100 },
+      { entry_date: '2026-12-03', activity_minutes: 50 },
+    ],
+    [],
+    { weekly_exercise_goal: 150 },
+    now,
+  )
+
+  assert.equal(summary.movement.minutesRecorded, 150)
+  assert.equal(summary.movement.daysRecorded, 2)
+  assert.equal(summary.movement.status, 'met')
+})
+
+test('weekly movement goal is not met only when all seven days have a recorded value', () => {
+  const now = new Date(2026, 11, 4, 12)
+  const entries = Array.from({ length: 7 }, (_, index) => ({
+    entry_date: dateBefore(index, now),
+    activity_minutes: index === 0 ? 20 : 0,
+  }))
+  const summary = weeklyPatientSummary(
+    entries,
+    [],
+    { weekly_exercise_goal: 150 },
+    now,
+  )
+
+  assert.equal(summary.movement.daysRecorded, 7)
+  assert.equal(summary.movement.minutesRecorded, 20)
+  assert.equal(summary.movement.status, 'not-met')
 })
 
 test('backend configuration fails closed and rejects private service keys', () => {

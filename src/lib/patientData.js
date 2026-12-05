@@ -235,3 +235,69 @@ export function weeklyHabitProgress(logs, now = new Date(), entries = []) {
     }
   })
 }
+
+function optionalMetric(value) {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+export function weeklyPatientSummary(
+  entries = [],
+  logs = [],
+  profile = {},
+  now = new Date(),
+) {
+  const today = localDate(now)
+  const start = dateBefore(6, now)
+  const dates = Array.from({ length: 7 }, (_, index) => dateBefore(6 - index, now))
+  const entriesByDate = new Map(
+    entries
+      .filter((entry) => entry.entry_date >= start && entry.entry_date <= today)
+      .map((entry) => [entry.entry_date, entry]),
+  )
+  const weeklyEntries = [...entriesByDate.values()]
+  const sleepRecords = dates
+    .map((date) => entriesByDate.get(date))
+    .filter((entry) => optionalMetric(entry?.sleep_minutes) > 0)
+    .map((entry) => optionalMetric(entry.sleep_minutes))
+  const movementRecords = dates
+    .map((date) => entriesByDate.get(date))
+    .map((entry) => optionalMetric(entry?.activity_minutes))
+    .filter((value) => value !== null)
+  const sleepGoalHours = optionalMetric(profile?.sleep_goal_hours)
+  const movementGoalMinutes = optionalMetric(profile?.weekly_exercise_goal)
+  const movementMinutes = movementRecords.reduce((sum, value) => sum + value, 0)
+  const movementStatus =
+    movementGoalMinutes === null
+      ? 'no-goal'
+      : movementRecords.length === 0
+        ? 'no-data'
+        : movementMinutes >= movementGoalMinutes
+          ? 'met'
+          : movementRecords.length === dates.length
+            ? 'not-met'
+            : 'incomplete'
+
+  return {
+    daysWithEntries: entriesByDate.size,
+    habitMarkedDays: dates.filter((date) =>
+      habitsForDate(logs, date, weeklyEntries).some((habit) => habit.done),
+    ).length,
+    sleep: {
+      daysRecorded: sleepRecords.length,
+      goalHours: sleepGoalHours,
+      daysWithinGoal:
+        sleepGoalHours === null
+          ? null
+          : sleepRecords.filter((minutes) => minutes >= sleepGoalHours * 60)
+              .length,
+    },
+    movement: {
+      daysRecorded: movementRecords.length,
+      minutesRecorded: movementMinutes,
+      goalMinutes: movementGoalMinutes,
+      status: movementStatus,
+    },
+  }
+}

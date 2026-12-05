@@ -184,9 +184,59 @@ test('home prioritizes waist and weekly record days over weight', async ({
   )
   await expect(summary.getByText('3 dias', { exact: true })).toBeVisible()
   await expect(
-    page.getByText(/Você tem registros em 3 dias\./),
+    page.getByRole('region', { name: 'Resumo da semana' }).getByText(
+      'Anotações em 3 de 7 dias.',
+    ),
   ).toBeVisible()
   expect(await page.locator('main').innerText()).not.toContain('dia(s)')
+})
+
+test('home encourages a first entry without showing an empty weekly summary', async ({
+  page,
+  ui,
+}) => {
+  await ui.login()
+
+  await expect(
+    page.getByText(
+      'Sua jornada começa com o primeiro registro. Não é preciso preencher tudo de uma vez.',
+    ),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Resumo da semana' }),
+  ).toHaveCount(0)
+})
+
+test('home weekly summary separates entries from personal targets', async ({
+  page,
+  ui,
+}) => {
+  ui.data().profile.sleep_goal_hours = 7
+  ui.data().profile.weekly_exercise_goal = 150
+  ui.data().entries.push(
+    {
+      id: 'weekly-today',
+      entry_date: localDate(),
+      sleep_minutes: 360,
+      activity_minutes: 30,
+    },
+    {
+      id: 'weekly-yesterday',
+      entry_date: dateBefore(1),
+      sleep_minutes: 420,
+      activity_minutes: 60,
+    },
+  )
+  await ui.login()
+
+  const summary = page.getByRole('region', { name: 'Resumo da semana' })
+  await expect(summary.getByText('Anotações em 2 de 7 dias.')).toBeVisible()
+  await expect(summary.getByText('Registrado em 2 de 7 dias.')).toBeVisible()
+  await expect(
+    summary.getByText(/Alcançou seu objetivo de 7 h em 1 de 2 dias/),
+  ).toBeVisible()
+  await expect(summary.getByText('90 min registrados em 2 de 7 dias.')).toBeVisible()
+  await expect(summary.getByText(/Dados parciais; dias sem anotação não são considerados zero/)).toBeVisible()
 })
 
 test('FINDRISC date details do not duplicate month punctuation', async ({

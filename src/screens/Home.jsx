@@ -5,6 +5,7 @@ import AppHeader from '../components/AppHeader'
 import AIInsightCard from '../components/AIInsightCard'
 import HabitItem from '../components/HabitItem'
 import MetabolicCard from '../components/MetabolicCard'
+import WeeklySummaryCard from '../components/WeeklySummaryCard'
 import ClinicalPreviewLink from '../components/ClinicalPreviewLink'
 import ClinicalAccessLink from '../components/ClinicalAccessLink'
 import Phase3PreviewLink from '../components/Phase3PreviewLink'
@@ -20,7 +21,7 @@ import {
 } from '../lib/patientData'
 
 export default function Home() {
-  const { entries, habitLogs, saveHabit } = usePatient()
+  const { entries, habitLogs, profile, saveHabit } = usePatient()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const today = localDate()
@@ -122,13 +123,20 @@ export default function Home() {
           </p>
         </MetabolicCard>
       </section>
-      <div className="mt-5">
-        <AIInsightCard>
-          {entries.length
-            ? `Você tem registros em ${formatDayCount(entries.length)}. Consulte sua evolução para rever suas anotações.`
-            : 'Sua jornada começa com o primeiro registro. Não é preciso preencher tudo de uma vez.'}
-        </AIInsightCard>
-      </div>
+      {entries.length || habitLogs.length ? (
+        <WeeklySummaryCard
+          entries={entries}
+          habitLogs={habitLogs}
+          profile={profile}
+        />
+      ) : (
+        <div className="mt-5">
+          <AIInsightCard>
+            Sua jornada começa com o primeiro registro. Não é preciso preencher
+            tudo de uma vez.
+          </AIInsightCard>
+        </div>
+      )}
       <Link
         to="/evolucao"
         className="mt-5 flex items-center justify-between rounded-2xl bg-white p-5 font-semibold text-soma-700"

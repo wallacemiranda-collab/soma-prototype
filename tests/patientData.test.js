@@ -4,6 +4,7 @@ import {
   dateBefore,
   formatDayCount,
   formatSleepDuration,
+  habitGoalAssessment,
   habitsForDate,
   localDate,
   optionalNumber,
@@ -123,6 +124,49 @@ test('removing automatic measurements preserves explicit manual habit choices', 
   assert.deepEqual(logs, [
     { logged_at: today, habit_key: 'movement', value: 1 },
   ])
+})
+
+test('daily sleep goal separates a positive record from reaching the personal objective', () => {
+  const date = '2026-06-15'
+  const profile = { sleep_goal_hours: 7 }
+  const belowGoal = habitGoalAssessment(
+    'sleep',
+    date,
+    [{ entry_date: date, sleep_minutes: 180 }],
+    profile,
+  )
+  assert.equal(belowGoal.state, 'below')
+  assert.equal(belowGoal.label, 'Objetivo de sono: 7 h')
+  assert.equal(belowGoal.detail, '3 h registradas neste dia.')
+
+  const reached = habitGoalAssessment(
+    'sleep',
+    date,
+    [{ entry_date: date, sleep_minutes: 420 }],
+    profile,
+  )
+  assert.equal(reached.state, 'reached')
+  assert.equal(reached.label, 'Alcançou o objetivo')
+  assert.equal(
+    habitGoalAssessment(
+      'sleep',
+      date,
+      [{ entry_date: date, sleep_minutes: 0 }],
+      profile,
+    ),
+    null,
+  )
+  assert.equal(habitGoalAssessment('sleep', date, [], profile), null)
+  assert.equal(habitGoalAssessment('sleep', date, [], {}), null)
+  assert.equal(
+    habitGoalAssessment(
+      'movement',
+      date,
+      [{ entry_date: date, activity_minutes: 20 }],
+      { weekly_exercise_goal: 150 },
+    ),
+    null,
+  )
 })
 
 test('weekly patient summary separates recorded values from personal goals', () => {

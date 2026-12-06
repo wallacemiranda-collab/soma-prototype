@@ -5,13 +5,20 @@ import HabitRing from '../components/HabitRing'
 import MetabolicCard from '../components/MetabolicCard'
 import { Feedback, FormField } from '../components/ui'
 import { usePatient } from '../contexts/PatientContext'
-import { dateBefore, habitsForDate, localDate } from '../lib/patientData'
+import {
+  dateBefore,
+  formatNumber,
+  habitGoalAssessment,
+  habitsForDate,
+  localDate,
+} from '../lib/patientData'
 
 export default function Habits() {
-  const { habitLogs, entries, saveHabit } = usePatient()
+  const { habitLogs, entries, profile, saveHabit } = usePatient()
   const [date, setDate] = useState(localDate())
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const selectedEntry = entries.find((entry) => entry.entry_date === date)
   const habits = habitsForDate(habitLogs, date, entries)
   const completed = habits.filter((habit) => habit.done).length
   async function toggle(id) {
@@ -53,7 +60,7 @@ export default function Habits() {
       <MetabolicCard emphasis className="mt-5">
         <div className="flex justify-between">
           <div>
-            <p className="text-sm text-soma-100">Hábitos marcados neste dia</p>
+            <p className="text-sm text-soma-100">Hábitos registrados neste dia</p>
             <p className="mt-2 text-3xl font-semibold">
               {completed}/{habits.length}
             </p>
@@ -61,10 +68,9 @@ export default function Habits() {
           <HabitRing value={Math.round((completed / habits.length) * 100)} />
         </div>
         <p className="mt-4 text-sm text-soma-100">
-          Marque ou desmarque um hábito para atualizar o registro. Sono e
-          movimento também são marcados quando há duração maior que zero nas
-          medidas desse dia. Isso indica um registro, não uma avaliação da
-          qualidade.
+          O check indica que algo foi registrado, não que uma meta foi
+          alcançada. O objetivo pessoal de sono aparece separadamente quando
+          está cadastrado no perfil.
         </p>
       </MetabolicCard>
       <div className="mt-5">
@@ -75,6 +81,13 @@ export default function Habits() {
           <HabitItem
             key={habit.id}
             habit={habit}
+            description={
+              habit.id === 'movement' &&
+              selectedEntry?.activity_minutes != null
+                ? `Registrado: ${formatNumber(selectedEntry.activity_minutes, ' min')}.`
+                : null
+            }
+            assessment={habitGoalAssessment(habit.id, date, entries, profile)}
             onToggle={toggle}
             disabled={pending}
           />

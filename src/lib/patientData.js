@@ -223,6 +223,28 @@ export function habitsForDate(logs, date, entries = []) {
   })
 }
 
+export function habitGoalAssessment(habitId, date, entries = [], profile = {}) {
+  if (habitId !== 'sleep') return null
+
+  const goalHours = optionalMetric(profile?.sleep_goal_hours)
+  if (goalHours === null || goalHours <= 0) return null
+
+  const entry = entries.find((value) => value.entry_date === date)
+  const minutes = optionalMetric(entry?.sleep_minutes)
+  if (minutes === null || minutes <= 0) return null
+
+  const reached = minutes >= goalHours * 60
+  return {
+    state: reached ? 'reached' : 'below',
+    label: reached
+      ? 'Alcançou o objetivo'
+      : `Objetivo de sono: ${formatNumber(goalHours, ' h')}`,
+    detail: reached
+      ? `${formatSleepDuration(minutes)} registradas; objetivo: ${formatNumber(goalHours, ' h')}.`
+      : `${formatSleepDuration(minutes)} registradas neste dia.`,
+  }
+}
+
 export function weeklyHabitProgress(logs, now = new Date(), entries = []) {
   return Array.from({ length: 7 }, (_, index) => {
     const date = dateBefore(6 - index, now)

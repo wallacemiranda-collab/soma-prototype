@@ -7,6 +7,8 @@ export default function HabitItem({
   onToggle,
   compact = false,
   disabled = false,
+  description = null,
+  assessment = null,
 }) {
   const Icon = icons[habit.icon]
 
@@ -30,10 +32,29 @@ export default function HabitItem({
           {habit.title}
         </span>
         <span className="text-xs text-soma-600">
-          {habit.automatic
-            ? 'Registrado nas medidas deste dia. Edite as medidas para alterar.'
-            : habit.time}
+          {description ??
+            (habit.automatic
+              ? 'Registrado nas medidas deste dia. Edite as medidas para alterar.'
+              : habit.time)}
         </span>
+        {assessment && (
+          <>
+            {assessment.label && (
+              <span
+                className={`mt-1 block text-xs font-semibold ${
+                  assessment.state === 'reached'
+                    ? 'text-emerald-700'
+                    : 'text-soma-700'
+                }`}
+              >
+                {assessment.label}
+              </span>
+            )}
+            <span className="mt-0.5 block text-xs text-soma-600">
+              {assessment.detail}
+            </span>
+          </>
+        )}
       </span>
       <span
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${

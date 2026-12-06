@@ -548,9 +548,43 @@ test('automatic sleep and movement are date-scoped and do not erase manual habit
     page.getByRole('button', { name: /^Rotina de sono Registrar/ }),
   ).toHaveAttribute('aria-pressed', 'false')
   await expect(
-    page.getByRole('button', { name: /^Movimento Registrar/ }),
+    page.getByRole('button', { name: /^Movimento/ }),
   ).toHaveAttribute('aria-pressed', 'true')
   expect(ui.data().logs).toHaveLength(1)
+})
+
+test('a daily sleep record is not presented as reaching the personal objective', async ({
+  page,
+  ui,
+}) => {
+  ui.data().profile.sleep_goal_hours = 7
+  ui.data().profile.weekly_exercise_goal = 150
+  await ui.login()
+  await ui.record()
+  await page.getByLabel('Sono (horas)', { exact: true }).fill('3')
+  await page.getByLabel('Movimento (minutos)', { exact: true }).fill('20')
+  await page.getByRole('button', { name: 'Salvar registro' }).click()
+  await expect(page.getByRole('status')).toContainText('Registro salvo')
+
+  await page.getByRole('link', { name: 'Hábitos', exact: true }).click()
+  const sleep = page.getByRole('button', { name: /^Rotina de sono/ })
+  const movement = page.getByRole('button', { name: /^Movimento/ })
+  await expect(sleep).toHaveAttribute('aria-pressed', 'true')
+  await expect(sleep).toContainText('Objetivo de sono: 7 h')
+  await expect(sleep).toContainText('3 h registradas neste dia.')
+  await expect(movement).toContainText('Registrado: 20 min.')
+  await expect(movement).not.toContainText('Meta semanal')
+
+  await ui.record()
+  await page.getByLabel('Sono (horas)', { exact: true }).fill('0')
+  await page.getByRole('button', { name: 'Atualizar registro' }).click()
+  await expect(page.getByRole('status')).toContainText('Registro salvo')
+  await page.getByRole('link', { name: 'Hábitos', exact: true }).click()
+  const sleepWithoutRecord = page.getByRole('button', {
+    name: /^Rotina de sono/,
+  })
+  await expect(sleepWithoutRecord).not.toContainText('Meta pessoal não avaliada')
+  await expect(sleepWithoutRecord).not.toContainText('Objetivo de sono:')
 })
 
 test('record dates remain separate and edits restore the selected day', async ({

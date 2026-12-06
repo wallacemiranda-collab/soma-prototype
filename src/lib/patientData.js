@@ -231,18 +231,17 @@ export function habitGoalAssessment(habitId, date, entries = [], profile = {}) {
 
   const entry = entries.find((value) => value.entry_date === date)
   const minutes = optionalMetric(entry?.sleep_minutes)
-  if (minutes === null || minutes <= 0)
-    return {
-      state: 'unavailable',
-      label: 'Meta pessoal não avaliada',
-      detail: 'Sem registro de sono neste dia.',
-    }
+  if (minutes === null || minutes <= 0) return null
 
   const reached = minutes >= goalHours * 60
   return {
     state: reached ? 'reached' : 'below',
-    label: reached ? 'Alcançou o objetivo' : 'Abaixo do objetivo pessoal',
-    detail: `${formatSleepDuration(minutes)} registrados; meta: ${formatNumber(goalHours, ' h')}.`,
+    label: reached
+      ? 'Alcançou o objetivo'
+      : `Objetivo de sono: ${formatNumber(goalHours, ' h')}`,
+    detail: reached
+      ? `${formatSleepDuration(minutes)} registradas; objetivo: ${formatNumber(goalHours, ' h')}.`
+      : `${formatSleepDuration(minutes)} registradas neste dia.`,
   }
 }
 

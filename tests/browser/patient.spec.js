@@ -570,10 +570,21 @@ test('a daily sleep record is not presented as reaching the personal objective',
   const sleep = page.getByRole('button', { name: /^Rotina de sono/ })
   const movement = page.getByRole('button', { name: /^Movimento/ })
   await expect(sleep).toHaveAttribute('aria-pressed', 'true')
-  await expect(sleep).toContainText('Abaixo do objetivo pessoal')
-  await expect(sleep).toContainText('3 h registrados; meta: 7 h')
+  await expect(sleep).toContainText('Objetivo de sono: 7 h')
+  await expect(sleep).toContainText('3 h registradas neste dia.')
   await expect(movement).toContainText('Registrado: 20 min.')
   await expect(movement).not.toContainText('Meta semanal')
+
+  await ui.record()
+  await page.getByLabel('Sono (horas)', { exact: true }).fill('0')
+  await page.getByRole('button', { name: 'Atualizar registro' }).click()
+  await expect(page.getByRole('status')).toContainText('Registro salvo')
+  await page.getByRole('link', { name: 'Hábitos', exact: true }).click()
+  const sleepWithoutRecord = page.getByRole('button', {
+    name: /^Rotina de sono/,
+  })
+  await expect(sleepWithoutRecord).not.toContainText('Meta pessoal não avaliada')
+  await expect(sleepWithoutRecord).not.toContainText('Objetivo de sono:')
 })
 
 test('record dates remain separate and edits restore the selected day', async ({

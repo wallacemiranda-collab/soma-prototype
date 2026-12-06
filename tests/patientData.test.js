@@ -136,7 +136,8 @@ test('daily sleep goal separates a positive record from reaching the personal ob
     profile,
   )
   assert.equal(belowGoal.state, 'below')
-  assert.match(belowGoal.detail, /3 h registrados; meta: 7 h/)
+  assert.equal(belowGoal.label, 'Objetivo de sono: 7 h')
+  assert.equal(belowGoal.detail, '3 h registradas neste dia.')
 
   const reached = habitGoalAssessment(
     'sleep',
@@ -152,9 +153,10 @@ test('daily sleep goal separates a positive record from reaching the personal ob
       date,
       [{ entry_date: date, sleep_minutes: 0 }],
       profile,
-    ).state,
-    'unavailable',
+    ),
+    null,
   )
+  assert.equal(habitGoalAssessment('sleep', date, [], profile), null)
   assert.equal(habitGoalAssessment('sleep', date, [], {}), null)
   assert.equal(
     habitGoalAssessment(

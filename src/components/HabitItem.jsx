@@ -39,17 +39,17 @@ export default function HabitItem({
         </span>
         {assessment && (
           <>
-            <span
-              className={`mt-1 block text-xs font-semibold ${
-                assessment.state === 'reached'
-                  ? 'text-emerald-700'
-                  : assessment.state === 'below'
-                    ? 'text-amber-700'
+            {assessment.label && (
+              <span
+                className={`mt-1 block text-xs font-semibold ${
+                  assessment.state === 'reached'
+                    ? 'text-emerald-700'
                     : 'text-soma-700'
-              }`}
-            >
-              {assessment.label}
-            </span>
+                }`}
+              >
+                {assessment.label}
+              </span>
+            )}
             <span className="mt-0.5 block text-xs text-soma-600">
               {assessment.detail}
             </span>

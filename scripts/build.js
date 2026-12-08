@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const phase3Branch = 'codex/fase3-previa'
+const reminderHomologationBranch = 'codex/fase3-lembretes'
 const doctorDemoBranch = 'codex/doctor-demo-preview'
 const doctorDemoBranches = new Set([
   doctorDemoBranch,
@@ -16,6 +17,19 @@ const calculatorPreviewBranches = new Set([
 ])
 const calculatorPreviewProject = 'ctcsolobseerqnddahun'
 const calculatorProductionProject = 'trlwhngxqfgksiponpzk'
+const reminderHomologationEnvironment = {
+  VITE_DOCTOR_DEMO_ENABLED: 'false',
+  VITE_DOCTOR_DEMO_PREVIEW: 'false',
+  VITE_CALCULATORS_ENABLED: 'false',
+  VITE_GLP1_TREATMENT_ENABLED: 'false',
+  VITE_DEVICE_IMPORT_ENABLED: 'false',
+  VITE_HOMOLOGATION_ENABLED: 'true',
+  VITE_REMINDERS_HOMOLOGATION_ENABLED: 'true',
+  VITE_CLINICAL_INTEGRATION_ENABLED: 'false',
+  VITE_CLINICAL_PREVIEW_ENABLED: 'false',
+  VITE_PHASE3_PREVIEW_ENABLED: 'false',
+  VITE_GOOGLE_AUTH_ENABLED: 'false',
+}
 const phase3Environment = {
   VITE_PHASE3_PREVIEW_ENABLED: 'true',
   VITE_GLP1_TREATMENT_ENABLED: 'false',
@@ -90,6 +104,8 @@ export function getBuildEnvironment(environment = process.env) {
     isVercelPreview && doctorDemoBranches.has(env.VERCEL_GIT_COMMIT_REF)
   const isCalculatorPreview =
     isVercelPreview && calculatorPreviewBranches.has(env.VERCEL_GIT_COMMIT_REF)
+  const isReminderHomologationPreview =
+    isVercelPreview && env.VERCEL_GIT_COMMIT_REF === reminderHomologationBranch
   const isCalculatorProduction = isVercelProduction
 
   if (isDoctorDemoPreview) {
@@ -108,6 +124,16 @@ export function getBuildEnvironment(environment = process.env) {
         'Calculator preview builds require only the homologation URL and a public staging key.',
       )
     Object.assign(env, calculatorPreviewEnvironment)
+  } else if (isReminderHomologationPreview) {
+    if (
+      env.VITE_SUPABASE_URL !== `https://${calculatorPreviewProject}.supabase.co` ||
+      !env.VITE_SUPABASE_ANON_KEY?.startsWith('sb_publishable_') ||
+      hasForbiddenClientKey(env)
+    )
+      throw new Error(
+        'Reminder previews require only the homologation URL and a public staging key.',
+      )
+    Object.assign(env, reminderHomologationEnvironment)
   } else if (isCalculatorProduction) {
     if (
       env.VITE_SUPABASE_URL !== `https://${calculatorProductionProject}.supabase.co` ||
@@ -144,12 +170,32 @@ export function getBuildEnvironment(environment = process.env) {
     isPhase3Preview,
     isDoctorDemoPreview,
     isCalculatorPreview,
+    isReminderHomologationPreview,
     isCalculatorProduction,
   }
 }
 
+export function createReminderPreviewManifest(manifest) {
+  return {
+    ...manifest,
+    id: '/endo-reminders-preview',
+    name: 'Endo + Lembretes (Homologação)',
+    short_name: 'Endo+ Teste',
+    description:
+      'Prévia de lembretes do Endo +. Use somente contas e dados fictícios.',
+    start_url: '/lembretes',
+    scope: '/',
+    display: 'standalone',
+  }
+}
+
 export function build() {
-  const { env, isPhase3Preview, isDoctorDemoPreview } = getBuildEnvironment()
+  const {
+    env,
+    isPhase3Preview,
+    isDoctorDemoPreview,
+    isReminderHomologationPreview,
+  } = getBuildEnvironment()
   const result = spawnSync(
     process.execPath,
     [resolve('node_modules/vite/bin/vite.js'), 'build'],
@@ -159,7 +205,16 @@ export function build() {
   if (result.error) throw result.error
   if (result.status !== 0) process.exit(result.status ?? 1)
 
-  if (isPhase3Preview || isDoctorDemoPreview) {
+  if (isReminderHomologationPreview) {
+    const manifestPath = resolve('dist/manifest.webmanifest')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    writeFileSync(
+      manifestPath,
+      `${JSON.stringify(createReminderPreviewManifest(manifest), null, 2)}\n`,
+    )
+  }
+
+  if (isPhase3Preview || isDoctorDemoPreview || isReminderHomologationPreview) {
     mkdirSync(resolve('dist'), { recursive: true })
     writeFileSync(resolve('dist/robots.txt'), 'User-agent: *\nDisallow: /\n')
   }

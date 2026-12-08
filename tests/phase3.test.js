@@ -6,7 +6,10 @@ import {
   isPhase3PreviewHost,
   readPhase3Preview,
 } from '../src/lib/phase3Preview.js'
-import { getBuildEnvironment } from '../scripts/build.js'
+import {
+  createReminderPreviewManifest,
+  getBuildEnvironment,
+} from '../scripts/build.js'
 import { collectPhase3Files } from './phase3/package.mjs'
 
 const root = new URL('../', import.meta.url).pathname
@@ -182,6 +185,66 @@ test('PREVENT, FRAX, Mayo and patient FINDRISC preview uses only homologation', 
     }),
     /homologation URL and a public staging key/,
   )
+})
+
+test('patient reminder preview is isolated to its own branch and homologation backend', () => {
+  const source = {
+    VERCEL: '1',
+    VERCEL_ENV: 'preview',
+    VERCEL_GIT_COMMIT_REF: 'codex/fase3-lembretes',
+    VITE_SUPABASE_URL: 'https://ctcsolobseerqnddahun.supabase.co',
+    VITE_SUPABASE_ANON_KEY: 'sb_publishable_homologation_test_key',
+    VITE_REMINDERS_HOMOLOGATION_ENABLED: 'false',
+    VITE_GOOGLE_AUTH_ENABLED: 'true',
+  }
+  const built = getBuildEnvironment(source)
+  assert.equal(built.isReminderHomologationPreview, true)
+  assert.equal(built.env.VITE_HOMOLOGATION_ENABLED, 'true')
+  assert.equal(built.env.VITE_REMINDERS_HOMOLOGATION_ENABLED, 'true')
+  assert.equal(built.env.VITE_CALCULATORS_ENABLED, 'false')
+  assert.equal(built.env.VITE_CLINICAL_INTEGRATION_ENABLED, 'false')
+  assert.equal(built.env.VITE_PHASE3_PREVIEW_ENABLED, 'false')
+  assert.equal(built.env.VITE_GOOGLE_AUTH_ENABLED, 'false')
+  assert.throws(
+    () => getBuildEnvironment({
+      ...source,
+      VITE_SUPABASE_URL: 'https://trlwhngxqfgksiponpzk.supabase.co',
+    }),
+    /Reminder previews require only the homologation URL and a public staging key/,
+  )
+  assert.throws(
+    () => getBuildEnvironment({
+      ...source,
+      VITE_SUPABASE_ANON_KEY: 'sb_secret_not_for_browsers',
+    }),
+    /Reminder previews require only the homologation URL and a public staging key/,
+  )
+
+  const otherPreview = getBuildEnvironment({
+    ...source,
+    VERCEL_GIT_COMMIT_REF: 'codex/other-preview',
+  })
+  assert.equal(otherPreview.isReminderHomologationPreview, false)
+  assert.equal(otherPreview.env.VITE_REMINDERS_HOMOLOGATION_ENABLED, 'false')
+})
+
+test('reminder preview manifest opens the reminder route as a standalone app', () => {
+  const manifest = createReminderPreviewManifest({
+    id: '/endo-phase3-preview',
+    name: 'Endo + Prévia',
+    short_name: 'Endo+ Prévia',
+    start_url: '/instalar',
+    scope: '/',
+    display: 'standalone',
+    icons: [{ src: '/icons/endo-preview-192.png', sizes: '192x192' }],
+  })
+
+  assert.equal(manifest.id, '/endo-reminders-preview')
+  assert.equal(manifest.start_url, '/lembretes')
+  assert.equal(manifest.scope, '/')
+  assert.equal(manifest.display, 'standalone')
+  assert.equal(manifest.short_name, 'Endo+ Teste')
+  assert.equal(manifest.icons.length, 1)
 })
 
 test('production calculator builds require the official backend and a public key', () => {

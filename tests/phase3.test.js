@@ -7,7 +7,10 @@ import {
   readPhase3Preview,
 } from '../src/lib/phase3Preview.js'
 import {
+  createReminderManifestForBuild,
   createReminderPreviewManifest,
+  createReminderProductionManifest,
+  createReminderServiceWorker,
   getBuildEnvironment,
 } from '../scripts/build.js'
 import { collectPhase3Files } from './phase3/package.mjs'
@@ -247,6 +250,47 @@ test('reminder preview manifest opens the reminder route as a standalone app', (
   assert.equal(manifest.icons.length, 1)
 })
 
+test('production reminder manifest is branded and generated only for the production flag', () => {
+  const base = {
+    id: '/endo-phase3-preview',
+    name: 'Endo + Prévia',
+    short_name: 'Endo+ Prévia',
+    start_url: '/instalar',
+    scope: '/',
+    display: 'standalone',
+    icons: [
+      { src: '/icons/endo-preview-180.png', sizes: '180x180' },
+      { src: '/icons/endo-preview-192.png', sizes: '192x192' },
+      { src: '/icons/endo-preview-512.png', sizes: '512x512' },
+    ],
+  }
+  const production = createReminderProductionManifest(base)
+  assert.equal(production.name, 'Endo +')
+  assert.equal(production.short_name, 'Endo +')
+  assert.equal(production.start_url, '/lembretes')
+  assert.equal(production.scope, '/')
+  assert.equal(production.display, 'standalone')
+  assert.deepEqual(
+    production.icons.map((icon) => icon.src),
+    ['/icons/endo-180.png', '/icons/endo-192.png', '/icons/endo-512.png'],
+  )
+  assert.doesNotMatch(JSON.stringify(production), /prévia|endo-preview/i)
+  assert.deepEqual(
+    createReminderManifestForBuild(base, {
+      isReminderHomologationPreview: false,
+      isReminderProductionEnabled: false,
+    }),
+    base,
+  )
+  assert.equal(
+    createReminderManifestForBuild(base, {
+      isReminderHomologationPreview: false,
+      isReminderProductionEnabled: true,
+    }).start_url,
+    '/lembretes',
+  )
+})
+
 test('production calculator builds require the official backend and a public key', () => {
   const source = {
     VERCEL: '1',
@@ -261,6 +305,8 @@ test('production calculator builds require the official backend and a public key
   assert.equal(built.env.VITE_HOMOLOGATION_ENABLED, 'false')
   assert.equal(built.env.VITE_CLINICAL_INTEGRATION_ENABLED, 'true')
   assert.equal(built.env.VITE_REMINDERS_HOMOLOGATION_ENABLED, 'false')
+  assert.equal(built.env.VITE_REMINDERS_PRODUCTION_ENABLED, 'false')
+  assert.equal(built.isReminderProductionEnabled, false)
 
   for (const patch of [
     { VITE_SUPABASE_URL: 'https://ctcsolobseerqnddahun.supabase.co' },
@@ -273,6 +319,102 @@ test('production calculator builds require the official backend and a public key
       /Production calculator builds require the production URL and only a public Supabase key/,
     )
 })
+
+test('production reminders require an explicit flag and public VAPID key', () => {
+  const production = {
+    VERCEL: '1',
+    VERCEL_ENV: 'production',
+    VERCEL_GIT_COMMIT_REF: 'main',
+    VITE_SUPABASE_URL: 'https://trlwhngxqfgksiponpzk.supabase.co',
+    VITE_SUPABASE_ANON_KEY: 'sb_publishable_production_key',
+  }
+  const disabled = getBuildEnvironment(production)
+  assert.equal(disabled.isReminderProductionEnabled, false)
+  assert.equal(disabled.env.VITE_REMINDERS_PRODUCTION_ENABLED, 'false')
+
+  const enabled = getBuildEnvironment({
+    ...production,
+    VITE_REMINDERS_PRODUCTION_ENABLED: 'true',
+    VITE_REMINDER_VAPID_PUBLIC_KEY: 'public-vapid-key',
+  })
+  assert.equal(enabled.isReminderProductionEnabled, true)
+  assert.equal(enabled.env.VITE_REMINDERS_PRODUCTION_ENABLED, 'true')
+  assert.throws(
+    () =>
+      getBuildEnvironment({
+        ...production,
+        VITE_REMINDERS_PRODUCTION_ENABLED: 'true',
+      }),
+    /public VAPID key/,
+  )
+
+  const preview = getBuildEnvironment({
+    ...production,
+    VERCEL_ENV: 'preview',
+    VERCEL_GIT_COMMIT_REF: 'codex/fase3-lembretes',
+    VITE_SUPABASE_URL: 'https://ctcsolobseerqnddahun.supabase.co',
+    VITE_SUPABASE_ANON_KEY: 'sb_publishable_homologation_test_key',
+    VITE_REMINDERS_PRODUCTION_ENABLED: 'true',
+    VITE_REMINDER_VAPID_PUBLIC_KEY: 'public-vapid-key',
+  })
+  assert.equal(preview.isReminderProductionEnabled, false)
+  assert.equal(preview.env.VITE_REMINDERS_PRODUCTION_ENABLED, 'false')
+})
+
+test('production reminder host and notification icon require the production flag', async () => {
+  const source = readFileSync(
+    new URL('../public/patient-reminders-sw.js', import.meta.url),
+    'utf8',
+  )
+  const disabled = createReminderServiceWorker(source, false)
+  const enabled = createReminderServiceWorker(source, true)
+  assert.match(disabled, /productionHostEnabled =\s*'false' === 'true'/)
+  assert.match(enabled, /productionHostEnabled =\s*'true' === 'true'/)
+
+  async function pushIcon(productionEnabled) {
+    const listeners = {}
+    let notification
+    vm.runInNewContext(
+      createReminderServiceWorker(source, productionEnabled),
+      {
+        self: {
+          location: {
+            hostname: productionEnabled ? 'endoplus.vercel.app' : 'localhost',
+            origin: productionEnabled
+              ? 'https://endoplus.vercel.app'
+              : 'http://localhost',
+          },
+          registration: {
+            showNotification(_title, options) {
+              notification = options
+              return Promise.resolve()
+            },
+          },
+          addEventListener(event, listener) {
+            listeners[event] = listener
+          },
+        },
+        URL,
+      },
+    )
+    let result
+    listeners.push({
+      waitUntil(promise) {
+        result = promise
+      },
+    })
+    await result
+    return notification
+  }
+
+  assert.equal((await pushIcon(false)).icon, '/icons/endo-preview-192.png')
+  assert.equal((await pushIcon(true)).icon, '/icons/endo-192.png')
+  assert.throws(
+    () => createReminderServiceWorker('const worker = true', false),
+    /production marker is missing/,
+  )
+})
+
 test('worker handles only same-origin navigations, stores nothing and cannot send push', async () => {
   const source = readFileSync(
     new URL('../public/phase3-sw.js', import.meta.url),

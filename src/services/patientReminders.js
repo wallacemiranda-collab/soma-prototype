@@ -1,4 +1,9 @@
-import { remindersHomologationEnabled } from '../config/reminderPush.js'
+import {
+  reminderPushConsentVersion,
+  reminderScheduleConsentVersion,
+  remindersHomologationEnabled,
+  remindersProductionEnabled,
+} from '../config/reminderPush.js'
 import { supabase } from '../lib/supabaseClient.js'
 import { canManagePatientReminders } from '../lib/patientReminderAccess.js'
 import {
@@ -7,15 +12,17 @@ import {
   validateReminderSchedule,
 } from '../lib/reminderSchedule.js'
 
-function requirePatient(user) {
+function requirePatient(user, isDemo = false) {
   if (
     !supabase ||
     !canManagePatientReminders({
       homologationEnabled: remindersHomologationEnabled,
+      productionEnabled: remindersProductionEnabled,
+      isDemo,
       user,
     })
   )
-    throw new Error('Esta área está disponível somente para pacientes fictícios da homologação.')
+    throw new Error('Esta área não está disponível para esta conta.')
 }
 
 function timeValue(value, fallback) {
@@ -63,8 +70,8 @@ function mapSchedule(row, timeZone) {
   }
 }
 
-export async function loadPatientReminderSchedule(user, timeZone) {
-  requirePatient(user)
+export async function loadPatientReminderSchedule(user, timeZone, isDemo = false) {
+  requirePatient(user, isDemo)
   const { data, error } = await supabase
     .from('patient_reminder_schedules')
     .select(
@@ -75,8 +82,8 @@ export async function loadPatientReminderSchedule(user, timeZone) {
   return mapSchedule(data, timeZone)
 }
 
-export async function savePatientReminderSchedule(user, schedule) {
-  requirePatient(user)
+export async function savePatientReminderSchedule(user, schedule, isDemo = false) {
+  requirePatient(user, isDemo)
   const value = validateReminderSchedule(schedule)
   const { error } = await supabase.rpc(
     'endo_save_patient_reminder_schedule_v2',
@@ -89,38 +96,48 @@ export async function savePatientReminderSchedule(user, schedule) {
         quiet: value.quiet,
       },
       p_consent_accepted: schedule.consentAccepted === true,
+      ...(remindersProductionEnabled
+        ? { p_consent_version: reminderScheduleConsentVersion }
+        : {}),
     },
   )
   if (error) throw new Error('Não foi possível salvar a autorização e o horário.')
-  return loadPatientReminderSchedule(user, schedule.timeZone)
+  return loadPatientReminderSchedule(user, schedule.timeZone, isDemo)
 }
 
-export async function revokePatientReminderSchedule(user) {
-  requirePatient(user)
+export async function revokePatientReminderSchedule(user, isDemo = false) {
+  requirePatient(user, isDemo)
   const { error } = await supabase.rpc(
     'endo_revoke_patient_reminder_schedule_v2',
   )
   if (error) throw new Error('Não foi possível desligar todos os lembretes.')
 }
 
-export async function savePatientReminderDeviceConsent(user, subscription) {
-  requirePatient(user)
+export async function savePatientReminderDeviceConsent(user, subscription, isDemo = false) {
+  requirePatient(user, isDemo)
   const { error } = await supabase.rpc(
     'endo_upsert_patient_reminder_push_subscription_v2',
     {
       p_subscription: subscription.toJSON(),
       p_consent_accepted: true,
+      ...(remindersProductionEnabled
+        ? { p_consent_version: reminderPushConsentVersion }
+        : {}),
     },
   )
   if (error) {
     if (error.code === '42501' && /belongs to another account/i.test(error.message ?? ''))
-      throw new Error('Este aparelho está vinculado a outra conta de teste. Desative-o na conta anterior antes de continuar.')
+      throw new Error(
+        remindersHomologationEnabled
+          ? 'Este aparelho está vinculado a outra conta de teste. Desative-o na conta anterior antes de continuar.'
+          : 'Este aparelho está vinculado a outra conta. Desative-o na conta anterior antes de continuar.',
+      )
     throw new Error('Não foi possível vincular as notificações a esta conta.')
   }
 }
 
-export async function removePatientReminderDeviceConsent(user, endpoint) {
-  requirePatient(user)
+export async function removePatientReminderDeviceConsent(user, endpoint, isDemo = false) {
+  requirePatient(user, isDemo)
   const { error } = await supabase.rpc(
     'endo_remove_patient_reminder_push_subscription_v2',
     { p_endpoint: endpoint },
@@ -134,7 +151,11 @@ export function decodeVapidPublicKey(value) {
     value.length > 120 ||
     !/^[A-Za-z0-9_-]+$/.test(value)
   )
-    throw new Error('A chave pública de notificações ainda não está configurada na prévia.')
+    throw new Error(
+      remindersHomologationEnabled
+        ? 'A chave pública de notificações ainda não está configurada na prévia.'
+        : 'As notificações ainda não estão disponíveis.',
+    )
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/')
   let bytes
   try {

@@ -1,10 +1,16 @@
 const hostname = self.location.hostname
+const productionHostEnabled =
+  '__ENDO_REMINDERS_PRODUCTION_ENABLED__' === 'true'
+const reminderIcon = productionHostEnabled
+  ? '/icons/endo-192.png'
+  : '/icons/endo-preview-192.png'
 const allowedHost =
   ['localhost', '127.0.0.1', '[::1]'].includes(hostname) ||
-  /^soma-prototype-nc87-(?:[a-z0-9]+|git-codex-fase3-lembretes)-wallace-miranda-s-projects\.vercel\.app$/.test(
+  (productionHostEnabled && hostname === 'endoplus.vercel.app') ||
+  /^soma-prototype-nc87-(?:[a-z0-9]+|git-[a-z0-9-]+)-wallace-miranda-s-projects\.vercel\.app$/.test(
     hostname,
   ) ||
-  /^endoplus-(?:[a-z0-9]+|git-codex-fase3-lembretes)-wallace-miranda-s-projects\.vercel\.app$/.test(
+  /^endoplus-(?:[a-z0-9]+|git-[a-z0-9-]+)-wallace-miranda-s-projects\.vercel\.app$/.test(
     hostname,
   )
 
@@ -18,8 +24,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification('Endo +', {
       body: 'Você tem um lembrete. Abra o Endo + para consultar.',
-      icon: '/icons/endo-preview-192.png',
-      badge: '/icons/endo-preview-192.png',
+      icon: reminderIcon,
+      badge: reminderIcon,
       tag: 'endo-reminder',
       data: { path: '/lembretes' },
     }),

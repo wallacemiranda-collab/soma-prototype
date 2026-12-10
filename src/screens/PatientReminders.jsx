@@ -13,6 +13,7 @@ import { useAuth } from '../contexts/AuthContext'
 import {
   reminderVapidPublicKey,
   remindersHomologationEnabled,
+  remindersProductionEnabled,
 } from '../config/reminderPush'
 import { canManagePatientReminders } from '../lib/patientReminderAccess'
 import { nextReminder } from '../lib/reminderSchedule'
@@ -74,9 +75,11 @@ function formatNextReminder(reminder) {
 }
 
 export default function PatientReminders() {
-  const { user } = useAuth()
+  const { user, isDemo } = useAuth()
   const allowed = canManagePatientReminders({
     homologationEnabled: remindersHomologationEnabled,
+    productionEnabled: remindersProductionEnabled,
+    isDemo,
     user,
   })
   const [schedule, setSchedule] = useState(() =>
@@ -104,7 +107,9 @@ export default function PatientReminders() {
       }),
       Object.assign(document.createElement('link'), {
         rel: 'apple-touch-icon',
-        href: '/icons/endo-preview-180.png',
+        href: remindersProductionEnabled
+          ? '/icons/endo-180.png'
+          : '/icons/endo-preview-180.png',
       }),
       Object.assign(document.createElement('meta'), {
         name: 'apple-mobile-web-app-capable',
@@ -123,7 +128,7 @@ export default function PatientReminders() {
     if (!allowed) return undefined
     let active = true
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    loadPatientReminderSchedule(user, timeZone)
+    loadPatientReminderSchedule(user, timeZone, isDemo)
       .then((value) => {
         if (active) {
           setSchedule(value)
@@ -139,7 +144,7 @@ export default function PatientReminders() {
     return () => {
       active = false
     }
-  }, [allowed, user])
+  }, [allowed, isDemo, user])
 
   useEffect(() => {
     if (!allowed) return undefined
@@ -222,7 +227,7 @@ export default function PatientReminders() {
           setMessage('Nenhum lembrete está ativo. Marque a autorização para ativar a agenda.')
           return
         }
-        await revokePatientReminderSchedule(user)
+        await revokePatientReminderSchedule(user, isDemo)
         let localRemoved = true
         try {
           const registration = await navigator.serviceWorker.getRegistration('/')
@@ -252,7 +257,7 @@ export default function PatientReminders() {
         setError('Para ativar a agenda, marque primeiro a autorização do lembrete.')
         return
       }
-      const saved = await savePatientReminderSchedule(user, schedule)
+      const saved = await savePatientReminderSchedule(user, schedule, isDemo)
       setSchedule(saved)
       setSavedSchedule(saved)
       setMessage('Sua agenda de lembretes foi salva. O serviço tentará enviar no horário escolhido; a entrega não é garantida.')
@@ -330,7 +335,7 @@ export default function PatientReminders() {
         createdHere = true
       }
       try {
-        await savePatientReminderDeviceConsent(user, subscription)
+        await savePatientReminderDeviceConsent(user, subscription, isDemo)
       } catch (failure) {
         if (createdHere) await subscription.unsubscribe().catch(() => false)
         throw failure
@@ -358,7 +363,7 @@ export default function PatientReminders() {
         setMessage('Este navegador não tem uma assinatura local ativa.')
         return
       }
-      await removePatientReminderDeviceConsent(user, subscription.endpoint)
+      await removePatientReminderDeviceConsent(user, subscription.endpoint, isDemo)
       const localRemoved = await subscription.unsubscribe().catch(() => false)
       setHasLocalSubscription(false)
       setDeviceConsent(false)
@@ -537,6 +542,9 @@ export default function PatientReminders() {
                 />
                 Autorizo o Endo + a manter esta agenda e tentar enviar um aviso genérico no horário escolhido. Posso desligar a agenda nesta tela.
               </label>
+              <p className="mt-3 text-xs leading-5 text-soma-600">
+                Os lembretes são opcionais. Ao ativá-los, o Endo + guarda sua agenda, o registro do seu consentimento e dados técnicos dos aparelhos autorizados, para enviar avisos genéricos, sem informações de saúde. Ao desligar a agenda, todos os aparelhos são removidos do envio. Os registros de entrega são apagados após 90 dias.
+              </p>
             </Card>
 
             <Feedback error={error} message={message} />
@@ -574,17 +582,23 @@ export default function PatientReminders() {
             )}
             {workerState === 'unavailable' && (
               <p role="status" className="mt-3 text-sm text-soma-600">
-                Este navegador não conseguiu preparar notificações nesta prévia.
+                {remindersHomologationEnabled
+                  ? 'Este navegador não conseguiu preparar notificações nesta prévia.'
+                  : 'Este navegador não conseguiu preparar notificações.'}
               </p>
             )}
             {!reminderVapidPublicKey && (
               <p className="mt-3 text-sm leading-5 text-soma-600">
-                A chave pública de notificações ainda não foi configurada para a homologação. Nenhuma permissão será solicitada até essa configuração.
+                {remindersHomologationEnabled
+                  ? 'A chave pública de notificações ainda não foi configurada para a homologação. Nenhuma permissão será solicitada até essa configuração.'
+                  : 'As notificações ainda não estão disponíveis.'}
               </p>
             )}
             {hasLocalSubscription && (
               <p className="mt-3 rounded-xl bg-soma-100 p-3 text-sm text-soma-800">
-                Este navegador tem uma assinatura local. Para vinculá-la a esta conta fictícia, confirme a autorização abaixo e toque em ativar.
+                {remindersHomologationEnabled
+                  ? 'Este navegador tem uma assinatura local. Para vinculá-la a esta conta fictícia, confirme a autorização abaixo e toque em ativar.'
+                  : 'Este navegador tem uma assinatura local. Para vinculá-la à sua conta, confirme a autorização abaixo e toque em ativar.'}
               </p>
             )}
             <label className="mt-4 flex items-start gap-3 text-sm leading-6 text-soma-700">

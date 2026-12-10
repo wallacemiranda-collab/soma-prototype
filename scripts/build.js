@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -165,6 +165,15 @@ export function getBuildEnvironment(environment = process.env) {
     env.VITE_DEVICE_IMPORT_ENABLED = 'false'
   }
 
+  const isReminderProductionEnabled =
+    isVercelProduction && env.VITE_REMINDERS_PRODUCTION_ENABLED === 'true'
+  if (isReminderProductionEnabled && !env.VITE_REMINDER_VAPID_PUBLIC_KEY)
+    throw new Error(
+      'Production reminder builds require the public VAPID key.',
+    )
+  env.VITE_REMINDERS_PRODUCTION_ENABLED =
+    isReminderProductionEnabled ? 'true' : 'false'
+
   return {
     env,
     isPhase3Preview,
@@ -172,6 +181,7 @@ export function getBuildEnvironment(environment = process.env) {
     isCalculatorPreview,
     isReminderHomologationPreview,
     isCalculatorProduction,
+    isReminderProductionEnabled,
   }
 }
 
@@ -189,12 +199,57 @@ export function createReminderPreviewManifest(manifest) {
   }
 }
 
+export function createReminderProductionManifest(manifest) {
+  const productionIconBySize = {
+    180: '/icons/endo-180.png',
+    192: '/icons/endo-192.png',
+    512: '/icons/endo-512.png',
+  }
+  return {
+    ...manifest,
+    id: '/endo-reminders',
+    name: 'Endo +',
+    short_name: 'Endo +',
+    description: 'Lembretes pessoais do Endo +.',
+    start_url: '/lembretes',
+    scope: '/',
+    display: 'standalone',
+    icons: (manifest.icons ?? [])
+      .map((icon) => {
+        const size = Number.parseInt(icon.sizes ?? '', 10)
+        return productionIconBySize[size]
+          ? { ...icon, src: productionIconBySize[size] }
+          : null
+      })
+      .filter(Boolean),
+  }
+}
+
+export function createReminderManifestForBuild(
+  manifest,
+  { isReminderHomologationPreview, isReminderProductionEnabled },
+) {
+  if (isReminderProductionEnabled)
+    return createReminderProductionManifest(manifest)
+  if (isReminderHomologationPreview)
+    return createReminderPreviewManifest(manifest)
+  return manifest
+}
+
+export function createReminderServiceWorker(source, productionEnabled) {
+  const marker = '__ENDO_REMINDERS_PRODUCTION_ENABLED__'
+  if (!source.includes(marker))
+    throw new Error('Reminder service worker production marker is missing.')
+  return source.replaceAll(marker, productionEnabled ? 'true' : 'false')
+}
+
 export function build() {
   const {
     env,
     isPhase3Preview,
     isDoctorDemoPreview,
     isReminderHomologationPreview,
+    isReminderProductionEnabled,
   } = getBuildEnvironment()
   const result = spawnSync(
     process.execPath,
@@ -205,12 +260,37 @@ export function build() {
   if (result.error) throw result.error
   if (result.status !== 0) process.exit(result.status ?? 1)
 
-  if (isReminderHomologationPreview) {
+  const reminderWorkerPath = resolve('dist/patient-reminders-sw.js')
+  writeFileSync(
+    reminderWorkerPath,
+    createReminderServiceWorker(
+      readFileSync(reminderWorkerPath, 'utf8'),
+      isReminderProductionEnabled,
+    ),
+  )
+
+  if (isReminderProductionEnabled) {
+    for (const size of [180, 192, 512]) {
+      copyFileSync(
+        resolve(`dist/icons/endo-preview-${size}.png`),
+        resolve(`dist/icons/endo-${size}.png`),
+      )
+    }
+  }
+
+  if (isReminderProductionEnabled || isReminderHomologationPreview) {
     const manifestPath = resolve('dist/manifest.webmanifest')
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     writeFileSync(
       manifestPath,
-      `${JSON.stringify(createReminderPreviewManifest(manifest), null, 2)}\n`,
+      `${JSON.stringify(
+        createReminderManifestForBuild(manifest, {
+          isReminderHomologationPreview,
+          isReminderProductionEnabled,
+        }),
+        null,
+        2,
+      )}\n`,
     )
   }
 

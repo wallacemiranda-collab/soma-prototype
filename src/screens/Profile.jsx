@@ -12,7 +12,10 @@ import { heightBounds } from '../lib/anthropometry'
 import ClinicalPreviewLink from '../components/ClinicalPreviewLink'
 import ClinicalAccessLink from '../components/ClinicalAccessLink'
 import Phase3PreviewLink from '../components/Phase3PreviewLink'
-import { remindersHomologationEnabled } from '../config/reminderPush'
+import {
+  remindersHomologationEnabled,
+  remindersProductionEnabled,
+} from '../config/reminderPush'
 import { canManagePatientReminders } from '../lib/patientReminderAccess'
 
 export default function Profile() {
@@ -21,6 +24,8 @@ export default function Profile() {
   const navigate = useNavigate()
   const canUsePatientReminders = canManagePatientReminders({
     homologationEnabled: remindersHomologationEnabled,
+    productionEnabled: remindersProductionEnabled,
+    isDemo,
     user,
   })
   const [values, setValues] = useState({})

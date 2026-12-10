@@ -3,13 +3,18 @@
 do $$
 declare
   v_project_marker text;
+  v_homologation_project text;
 begin
   if to_regclass('vault.decrypted_secrets') is null then
     raise exception 'Vault is required to verify the production project marker.';
   end if;
-  if to_regprocedure('public.endo_homologation_info()') is not null
-     and coalesce(public.endo_homologation_info()->>'project_id', '') = 'ctcsolobseerqnddahun' then
-    raise exception 'Production reminder migration cannot run on homologation.';
+  if to_regprocedure('public.endo_homologation_info()') is not null then
+    execute $homologation$
+      select coalesce(public.endo_homologation_info()->>'project_id', '')
+    $homologation$ into v_homologation_project;
+    if v_homologation_project = 'ctcsolobseerqnddahun' then
+      raise exception 'Production reminder migration cannot run on homologation.';
+    end if;
   end if;
   select decrypted_secret into v_project_marker
   from vault.decrypted_secrets

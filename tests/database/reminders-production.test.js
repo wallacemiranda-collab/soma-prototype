@@ -72,6 +72,20 @@ test('production reminder migration requires the exact Vault project marker', as
   }
 })
 
+test('production reminder migration passes its guard without homologation info', async () => {
+  const db = await createDatabase('trlwhngxqfgksiponpzk')
+  try {
+    await db.exec('drop function public.endo_homologation_info()')
+    await db.exec(`begin;\n${migration}\ncommit;`)
+    assert.equal(
+      (await db.query("select to_regclass('public.patient_reminder_schedules') as name")).rows[0].name,
+      'patient_reminder_schedules',
+    )
+  } finally {
+    await db.close()
+  }
+})
+
 test('production reminder migration refuses a partial reminder schema', async () => {
   const db = await createDatabase('trlwhngxqfgksiponpzk')
   try {

@@ -27,11 +27,16 @@ import { Phase3PwaProvider } from './contexts/Phase3PwaContext'
 import { phase3Preview } from './config/phase3Preview'
 import InstallPreview from './screens/InstallPreview'
 import ReminderPreview from './screens/ReminderPreview'
+import PatientReminders from './screens/PatientReminders'
 import { homologationEnabled } from './config/homologation'
 import { calculatorsEnabled } from './config/calculators.js'
 import { glp1TreatmentVisible } from './config/phase10.js'
 import { deviceImportVisible } from './config/deviceImport.js'
 import { doctorDemoEnabled } from './config/doctorDemo.js'
+import {
+  remindersHomologationEnabled,
+  remindersProductionEnabled,
+} from './config/reminderPush.js'
 import {
   ClinicalDoctorPreview,
   ClinicalHub,
@@ -104,6 +109,10 @@ export default function App() {
                   )}
                   {phase3Preview.allowed && (
                     <Route path="/lembretes" element={<ReminderPreview />} />
+                  )}
+                  {(remindersHomologationEnabled ||
+                    remindersProductionEnabled) && (
+                    <Route path="/lembretes" element={<PatientReminders />} />
                   )}
                   <Route path="/modulos" element={<ClinicalHub />} />
                   <Route

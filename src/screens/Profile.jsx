@@ -12,11 +12,22 @@ import { heightBounds } from '../lib/anthropometry'
 import ClinicalPreviewLink from '../components/ClinicalPreviewLink'
 import ClinicalAccessLink from '../components/ClinicalAccessLink'
 import Phase3PreviewLink from '../components/Phase3PreviewLink'
+import {
+  remindersHomologationEnabled,
+  remindersProductionEnabled,
+} from '../config/reminderPush'
+import { canManagePatientReminders } from '../lib/patientReminderAccess'
 
 export default function Profile() {
   const { user, isDemo, signOut } = useAuth()
   const { profile, fullName, saveProfile } = usePatient()
   const navigate = useNavigate()
+  const canUsePatientReminders = canManagePatientReminders({
+    homologationEnabled: remindersHomologationEnabled,
+    productionEnabled: remindersProductionEnabled,
+    isDemo,
+    user,
+  })
   const [values, setValues] = useState({})
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -74,6 +85,14 @@ export default function Profile() {
       <ClinicalPreviewLink />
       <ClinicalAccessLink />
       <Phase3PreviewLink />
+      {canUsePatientReminders && (
+        <Link
+          to="/lembretes"
+          className="mb-5 block rounded-2xl bg-soma-100 p-4 font-semibold text-soma-800"
+        >
+          Configurar meus lembretes
+        </Link>
+      )}
       <Link
         to="/compartilhar"
         className="mb-5 block rounded-2xl bg-soma-100 p-4 font-semibold text-soma-800"

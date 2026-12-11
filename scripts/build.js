@@ -208,8 +208,8 @@ export function createReminderProductionManifest(manifest) {
   return {
     ...manifest,
     id: '/endo-reminders',
-    name: 'Endo +',
-    short_name: 'Endo +',
+    name: 'Endo+',
+    short_name: 'Endo+',
     description: 'Lembretes pessoais do Endo +.',
     start_url: '/lembretes',
     scope: '/',
@@ -243,6 +243,17 @@ export function createReminderServiceWorker(source, productionEnabled) {
   return source.replaceAll(marker, productionEnabled ? 'true' : 'false')
 }
 
+export function createProductionPwaHtml(html, productionEnabled) {
+  if (!productionEnabled) return html
+  const closingHead = html.match(/<\/head>/i)?.[0]
+  if (!closingHead) throw new Error('Build HTML is missing its closing head tag.')
+  const tags = [
+    '<link rel="manifest" href="/manifest.webmanifest" />',
+    '<meta name="apple-mobile-web-app-capable" content="yes" />',
+  ].join('\n    ')
+  return html.replace(closingHead, `${tags}\n  ${closingHead}`)
+}
+
 export function build() {
   const {
     env,
@@ -259,6 +270,40 @@ export function build() {
 
   if (result.error) throw result.error
   if (result.status !== 0) process.exit(result.status ?? 1)
+
+  const builtIndexPath = resolve('dist/index.html')
+  const builtIndex = createProductionPwaHtml(
+    readFileSync(builtIndexPath, 'utf8'),
+    isReminderProductionEnabled,
+  )
+  writeFileSync(builtIndexPath, builtIndex)
+  if (
+    !/<link rel="apple-touch-icon" href="\/apple-touch-icon\.png"\s*\/>/.test(
+      builtIndex,
+    ) ||
+    !/<meta name="apple-mobile-web-app-title" content="Endo\+"\s*\/>/.test(
+      builtIndex,
+    )
+  )
+    throw new Error('The iOS home screen icon metadata is missing from the build.')
+  readFileSync(resolve('dist/apple-touch-icon.png'))
+  if (
+    isReminderProductionEnabled &&
+    (!/<link rel="manifest" href="\/manifest\.webmanifest"\s*\/>/.test(
+      builtIndex,
+    ) ||
+      !/<meta name="apple-mobile-web-app-capable" content="yes"\s*\/>/.test(
+        builtIndex,
+      ))
+  )
+    throw new Error('Production PWA metadata is missing from the build.')
+  if (
+    !isReminderProductionEnabled &&
+    /<link rel="manifest" href="\/manifest\.webmanifest"|<meta name="apple-mobile-web-app-capable"/.test(
+      builtIndex,
+    )
+  )
+    throw new Error('PWA metadata must remain opt-in outside production reminders.')
 
   const reminderWorkerPath = resolve('dist/patient-reminders-sw.js')
   writeFileSync(

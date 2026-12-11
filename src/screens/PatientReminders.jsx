@@ -100,29 +100,21 @@ export default function PatientReminders() {
 
   useEffect(() => {
     if (!allowed) return undefined
-    const nodes = [
-      Object.assign(document.createElement('link'), {
-        rel: 'manifest',
-        href: '/manifest.webmanifest',
-      }),
-      Object.assign(document.createElement('link'), {
-        rel: 'apple-touch-icon',
-        href: remindersProductionEnabled
-          ? '/icons/endo-180.png'
-          : '/icons/endo-preview-180.png',
-      }),
-      Object.assign(document.createElement('meta'), {
-        name: 'apple-mobile-web-app-capable',
-        content: 'yes',
-      }),
-      Object.assign(document.createElement('meta'), {
-        name: 'apple-mobile-web-app-title',
-        content: 'Endo +',
-      }),
-    ]
+    const nodes = remindersProductionEnabled
+      ? []
+      : [
+          Object.assign(document.createElement('link'), {
+            rel: 'manifest',
+            href: '/manifest.webmanifest',
+          }),
+          Object.assign(document.createElement('meta'), {
+            name: 'apple-mobile-web-app-capable',
+            content: 'yes',
+          }),
+        ]
     document.head.append(...nodes)
     return () => nodes.forEach((node) => node.remove())
-  }, [allowed])
+  }, [allowed, remindersProductionEnabled])
 
   useEffect(() => {
     if (!allowed) return undefined

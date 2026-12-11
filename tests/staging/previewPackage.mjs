@@ -28,6 +28,7 @@ export function collectSourceFiles(root) {
       !path.split('/').some((part) => part.startsWith('.')) &&
       (/\.(js|jsx|css|svg)$/.test(path) ||
         path === 'public/manifest.webmanifest' ||
+        path === 'public/apple-touch-icon.png' ||
         /^public\/icons\/endo-preview-(180|192|512)\.png$/.test(path))
     )
       paths.push(path)

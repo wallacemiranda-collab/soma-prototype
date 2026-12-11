@@ -10,6 +10,7 @@ import {
   createReminderManifestForBuild,
   createReminderPreviewManifest,
   createReminderProductionManifest,
+  createProductionPwaHtml,
   createReminderServiceWorker,
   getBuildEnvironment,
 } from '../scripts/build.js'
@@ -265,8 +266,8 @@ test('production reminder manifest is branded and generated only for the product
     ],
   }
   const production = createReminderProductionManifest(base)
-  assert.equal(production.name, 'Endo +')
-  assert.equal(production.short_name, 'Endo +')
+  assert.equal(production.name, 'Endo+')
+  assert.equal(production.short_name, 'Endo+')
   assert.equal(production.start_url, '/lembretes')
   assert.equal(production.scope, '/')
   assert.equal(production.display, 'standalone')
@@ -288,6 +289,36 @@ test('production reminder manifest is branded and generated only for the product
       isReminderProductionEnabled: true,
     }).start_url,
     '/lembretes',
+  )
+})
+
+test('iOS home screen metadata points to the 180px production icon', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const icon = readFileSync(
+    new URL('../public/apple-touch-icon.png', import.meta.url),
+  )
+
+  assert.match(html, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png" \/>/)
+  assert.match(
+    html,
+    /<meta name="apple-mobile-web-app-title" content="Endo\+" \/>/,
+  )
+  assert.equal(icon.readUInt32BE(16), 180)
+  assert.equal(icon.readUInt32BE(20), 180)
+})
+
+test('production-only PWA tags are absent from preview HTML', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const preview = createProductionPwaHtml(html, false)
+  const production = createProductionPwaHtml(html, true)
+
+  assert.equal(preview, html)
+  assert.doesNotMatch(preview, /<link rel="manifest"/)
+  assert.doesNotMatch(preview, /apple-mobile-web-app-capable/)
+  assert.match(production, /<link rel="manifest" href="\/manifest\.webmanifest" \/>/)
+  assert.match(
+    production,
+    /<meta name="apple-mobile-web-app-capable" content="yes" \/>/,
   )
 })
 

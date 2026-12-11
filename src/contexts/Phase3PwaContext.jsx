@@ -22,18 +22,6 @@ export function Phase3PwaProvider({ children }) {
         rel: 'manifest',
         href: '/manifest.webmanifest',
       }),
-      Object.assign(document.createElement('link'), {
-        rel: 'apple-touch-icon',
-        href: '/icons/endo-preview-180.png',
-      }),
-      Object.assign(document.createElement('meta'), {
-        name: 'theme-color',
-        content: '#1c75bc',
-      }),
-      Object.assign(document.createElement('meta'), {
-        name: 'apple-mobile-web-app-title',
-        content: 'Endo + Prévia',
-      }),
     ]
     document.head.append(...nodes)
     function beforeInstall(event) {
